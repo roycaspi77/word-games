@@ -1910,7 +1910,13 @@
   // ===== 10th-grade English area (האיזור של יובלולו) =====
   // Built on the Israeli curriculum: Band III vocabulary, Bagrut Module C reading/writing, COBE-style listening.
   const TEN_ICON = '🏀';
-  const TEN_VOCAB = (window.TEN_VOCAB || []).map(([en, pos, he, ex]) => ({ en, pos, he, ex }));
+  // Band III: Core I (4-point Bagrut, lvl 4) and Core II (5-point Bagrut, lvl 5)
+  const heKeysOf = he => new Set(he.replace(/\(.*?\)/g, '').split(/[,;/]+/).map(s => s.trim()).filter(Boolean));
+  const TEN_VOCAB = [
+    ...(window.TEN_VOCAB || []).map(([en, pos, he, ex]) => ({ en, pos, he, ex, lvl: 4, heKeys: heKeysOf(he) })),
+    ...(window.TEN_VOCAB_5 || []).map(([en, pos, he, ex]) => ({ en, pos, he, ex, lvl: 5, heKeys: heKeysOf(he) })),
+  ];
+  const TEN_CHUNKS = (window.TEN_CHUNKS || []).map(([en, he, ex]) => ({ en, he, ex }));
   const TEN_GRAMMAR = (window.TEN_GRAMMAR || []).map(([topic, s, a, wrong, why]) => ({ topic, s, a, wrong, why }));
   const TEN_TOPICS = window.TEN_TOPICS || {};
   const TEN_LINKERS = (window.TEN_LINKERS || []).map(([s, a, wrong, why]) => ({ s, a, wrong, why }));
@@ -1921,7 +1927,7 @@
   const TEN_PHRASES = window.TEN_PHRASES || {};
   const TEN_LINKING = window.TEN_LINKING_WORDS || [];
   const TEN_GAMES = [
-    { id: 'tenVocab',     emoji: '📚', title: 'אוצר מילים',   sub: 'Band III – מילים מתוכנית הלימודים', tile: 'tile-blue' },
+    { id: 'tenVocab',     emoji: '📚', title: 'אוצר מילים',   sub: 'Band III – ובמיוחד 5 יח"ל',      tile: 'tile-blue' },
     { id: 'tenGrammar',   emoji: '🧩', title: 'דקדוק',        sub: 'זמנים, סביל, תנאי, דיבור עקיף ועוד', tile: 'tile-purple' },
     { id: 'tenReading',   emoji: '📖', title: 'הבנת הנקרא',   sub: 'קטעים ושאלות בסגנון מודול C',       tile: 'tile-green' },
     { id: 'tenWriting',   emoji: '✍️', title: 'כתיבה',        sub: 'חיבור של 70–90 מילים ומילות קישור',  tile: 'tile-pink' },
@@ -1949,7 +1955,7 @@
         <div class="eng-mascot">${TEN_ICON}</div>
         <div>
           <h1>האיזור של יובלולו</h1>
-          <div>אנגלית לכיתה י' – לפי תוכנית הלימודים ומבנה הבגרות</div>
+          <div>אנגלית לכיתה י' – לפי רשימת המילים Band III (ובמיוחד Core II של 5 יח"ל) ומבנה הבגרות</div>
         </div>
       </div>
       <div class="game-grid">
@@ -2019,31 +2025,127 @@
     show();
   }
 
-  // 1. vocabulary
-  let tenVocabMode = 'meaning';
+  // 1. vocabulary: Band III Core I (4-point Bagrut) and Core II (5-point Bagrut)
+  let tenVocabMode = 'meaning', tenLevel = '5';
+  const tenPool = () => tenLevel === 'all' ? TEN_VOCAB : TEN_VOCAB.filter(w => String(w.lvl) === tenLevel);
   function tenVocab() {
+    const n5 = TEN_VOCAB.filter(w => w.lvl === 5).length, n4 = TEN_VOCAB.length - n5;
     h(`<section class="panel">
       <h2>📚 אוצר מילים – Band III</h2>
-      <p>מילים מרשימה A של Band III (Core 1) בתוכנית הלימודים של משרד החינוך. 10 שאלות.</p>
+      <p>המילים מרשימת Band III של משרד החינוך: <b>Core II</b> – המילים של בגרות 5 יח"ל, ו-<b>Core I</b> – של 4 יח"ל. 10 שאלות.</p>
+      <div class="label">איזו רשימה?</div>
+      <div class="chips">
+        <button class="chip ${tenLevel === '5' ? 'on' : ''}" data-l="5">5 יח"ל – Core II (${n5}) ⭐</button>
+        <button class="chip ${tenLevel === '4' ? 'on' : ''}" data-l="4">4 יח"ל – Core I (${n4})</button>
+        <button class="chip ${tenLevel === 'all' ? 'on' : ''}" data-l="all">הכול (${TEN_VOCAB.length})</button>
+      </div>
+      <div class="label">איך משחקים?</div>
       <div class="chips">
         <button class="chip ${tenVocabMode === 'meaning' ? 'on' : ''}" data-m="meaning">🔤 מה הפירוש?</button>
-        <button class="chip ${tenVocabMode === 'context' ? 'on' : ''}" data-m="context">📝 השלמת משפט (מאתגר)</button>
+        <button class="chip ${tenVocabMode === 'context' ? 'on' : ''}" data-m="context">📝 השלמת משפט</button>
+        <button class="chip ${tenVocabMode === 'spell' ? 'on' : ''}" data-m="spell">⌨️ כותבים באנגלית (מאתגר)</button>
+        <button class="chip ${tenVocabMode === 'chunks' ? 'on' : ''}" data-m="chunks">💬 ביטויים של 5 יח"ל (${TEN_CHUNKS.length})</button>
       </div>
       <button class="btn ball" id="go">Let's go! 🏀</button>
     </section>`);
     $app.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { tenVocabMode = b.dataset.m; sfx('tap'); tenVocab(); });
-    document.getElementById('go').onclick = tenVocabPlay;
+    $app.querySelectorAll('[data-l]').forEach(b => b.onclick = () => { tenLevel = b.dataset.l; sfx('tap'); tenVocab(); });
+    document.getElementById('go').onclick = () => tenVocabMode === 'spell' ? tenSpellPlay() : tenVocabMode === 'chunks' ? tenChunksPlay() : tenVocabPlay();
+  }
+  // wrong options never mean the same in Hebrew as the right one (or as each other)
+  function tenDistractors(w, pool, n, cond) {
+    const out = [];
+    for (const x of shuffle(pool)) {
+      if (out.length === n) break;
+      if (x === w || (cond && !cond(x)) || enSameMeaning(x, w) || out.some(o => enSameMeaning(o, x))) continue;
+      out.push(x);
+    }
+    return out;
+  }
+  function tenSpellPlay() {
+    const qs = shuffle(tenPool()).slice(0, 10), results = [], review = [];
+    let i = 0;
+    function show() {
+      const w = qs[i];
+      let tries = 0, hints = 0;
+      h(`<section><div class="panel q-card">
+        ${duvDots(results, i, qs.length)}
+        <div class="q-ask">כתבו באנגלית:</div>
+        <div class="q-word">${esc(w.he)}</div>
+        <div class="row center">${enSpeakBtn('sayB', 'שמעו באנגלית')}<button class="btn ghost small" id="hintB">💡 אות</button></div>
+        <input class="search en spell-input" id="ans" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="type here..." dir="ltr">
+        <div class="row center" style="margin-top:12px"><button class="btn ball" id="check">בדיקה ✔️</button><button class="btn ghost small" id="skip">דלג ⏭️</button></div>
+        <div class="feedback" id="fb"></div>
+      </div></section>`);
+      const input = document.getElementById('ans'), fb = document.getElementById('fb');
+      input.focus();
+      const sb = document.getElementById('sayB'); if (sb) sb.onclick = () => { sayEn(w.en); input.focus(); };
+      const good = TEN_VOCAB.filter(x => x === w || enSameMeaning(x, w)).map(x => normEn(x.en));
+      const done = ok => {
+        results.push(ok); if (!ok) review.push({ en: w.en, he: w.he });
+        input.disabled = true; ['check', 'skip', 'hintB'].forEach(id => { document.getElementById(id).disabled = true; });
+        sayEn(w.en);
+        later(() => { i++; i < qs.length ? show() : tenResult(results.filter(Boolean).length, qs.length, tenSpellPlay, review); }, ok ? 1300 : 2600);
+      };
+      const check = () => {
+        const v = normEn(input.value); if (!v) return;
+        if (good.includes(v)) { input.classList.add('ok'); sfx('good'); fb.textContent = hints || tries ? 'Correct! 👍' : pick(EN_PRAISE); done(tries === 0 && hints === 0); }
+        else {
+          tries++; sfx('bad'); input.classList.remove('bad'); void input.offsetWidth; input.classList.add('bad');
+          if (tries >= 2) { fb.innerHTML = `התשובה: <b class="en">${esc(w.en)}</b>`; done(false); } else fb.textContent = 'Not quite – נסו שוב 🙂';
+        }
+      };
+      document.getElementById('check').onclick = check;
+      input.onkeydown = e => { if (e.key === 'Enter') check(); };
+      document.getElementById('skip').onclick = () => { fb.innerHTML = `התשובה: <b class="en">${esc(w.en)}</b>`; sfx('tap'); done(false); };
+      document.getElementById('hintB').onclick = () => {
+        const target = w.en.toLowerCase(); let k = 0; const cur = input.value.toLowerCase();
+        while (k < cur.length && cur[k] === target[k]) k++;
+        if (k >= target.length) return;
+        hints++; input.value = w.en.slice(0, k + 1); input.focus(); sfx('tap');
+      };
+    }
+    show();
+  }
+  function tenChunksPlay() {
+    const qs = shuffle(TEN_CHUNKS).slice(0, 10), results = [], review = [];
+    let i = 0;
+    function show() {
+      const c = qs[i];
+      const opts = shuffle([c, ...shuffle(TEN_CHUNKS.filter(x => x !== c)).slice(0, 3)]);
+      h(`<section><div class="panel q-card">
+        ${duvDots(results, i, qs.length)}
+        <div class="q-ask">מה פירוש הביטוי?</div>
+        <div class="q-word en long">${esc(c.en)}</div>
+        <div class="muted en" style="direction:ltr;font-size:17px">"${esc(c.ex)}"</div>
+        ${enSpeakBtn('sayB')}
+        <div class="answers">${opts.map((o, k) => `<button class="answer" data-k="${k}">${esc(o.he)}</button>`).join('')}</div>
+        <div class="feedback" id="fb"></div>
+      </div></section>`);
+      const sb = document.getElementById('sayB'); if (sb) sb.onclick = () => sayEn(c.ex);
+      const btns = [...$app.querySelectorAll('.answer')];
+      btns.forEach(b => b.onclick = () => {
+        btns.forEach(x => x.disabled = true);
+        const ok = opts[+b.dataset.k] === c;
+        results.push(ok); if (!ok) review.push({ en: c.en, he: c.he });
+        b.classList.add(ok ? 'right' : 'wrong'); if (!ok) btns[opts.indexOf(c)].classList.add('right');
+        sfx(ok ? 'good' : 'bad'); sayEn(c.ex);
+        document.getElementById('fb').textContent = ok ? pick(EN_PRAISE) : 'Not this time 🙂';
+        later(() => { i++; i < qs.length ? show() : tenResult(results.filter(Boolean).length, qs.length, tenChunksPlay, review); }, ok ? 1500 : 2800);
+      });
+    }
+    show();
   }
   function tenVocabPlay() {
-    const qs = shuffle(TEN_VOCAB).slice(0, 10), results = [], review = [];
+    const pool = tenPool();
+    const qs = shuffle(pool).slice(0, 10), results = [], review = [];
     const ctx = tenVocabMode === 'context';
     let i = 0;
     function show() {
       const w = qs[i];
       // in context mode the distractors are other parts of speech, so only one option can fit the sentence
       // (same-type words such as feature / characteristic or significant / considerable would both fit)
-      const diff = shuffle(TEN_VOCAB.filter(x => x !== w && x.pos !== w.pos)).slice(0, 3);
-      const opts = shuffle([w, ...(ctx ? diff : shuffle(TEN_VOCAB.filter(x => x !== w)).slice(0, 3))]);
+      const opts = shuffle([w, ...(ctx ? tenDistractors(w, pool, 3, x => x.pos !== w.pos) : tenDistractors(w, pool, 3))]);
       h(`<section><div class="panel q-card">
         ${duvDots(results, i, qs.length)}
         <div class="q-ask">${ctx ? 'איזו מילה משלימה את המשפט?' : 'מה פירוש המילה?'}</div>
