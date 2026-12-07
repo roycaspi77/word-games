@@ -1010,7 +1010,7 @@
   const KID_LETTERS = [...new Set(KIDS.map(k => k.letter))];
   const LETTER_NAMES = window.LETTER_NAMES || {};
   const DUV_GAMES = [
-    { id: 'duvSearch',   emoji: '🔎', title: 'תפזורת',            sub: 'מוצאים בלוח את המילים של התמונות', tile: 'tile-green' },
+    { id: 'duvSearch',   emoji: '🔎', title: 'תפזורת',            sub: 'מוצאים בלוח את המילים של התמונות', tile: 'tile-pink' },
     { id: 'duvMissing',  emoji: '🕵️', title: 'האות החסרה',        sub: 'איזו אות חסרה במילה? (מאתגר!)', tile: 'tile-blue' },
     { id: 'duvWrite',    emoji: '✍️', title: 'כותבים מילה',       sub: 'רואים תמונה וכותבים את כל המילה', tile: 'tile-purple' },
     { id: 'duvSentence', emoji: '🧩', title: 'מי אני?',           sub: 'קוראים משפט ומוצאים תמונה',     tile: 'tile-teal' },
@@ -1460,7 +1460,7 @@
 
   // 10. word search with pictures: small board, words go across (right to left) or down
   function duvSearch() {
-    const N = 6, want = 4;
+    const N = 7, want = 6; // 6 pictures on a 7x7 board
     const words = shuffle(KIDS.map(k => ({ k, s: strip(k.w).replace(/[^א-ת]/g, '') })).filter(x => x.s.length >= 2 && x.s.length <= 5));
     let best = null;
     for (let attempt = 0; attempt < 30 && !(best && best.placed.length >= want); attempt++) {
