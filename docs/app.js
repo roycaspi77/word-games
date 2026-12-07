@@ -345,7 +345,6 @@
     // Duvduv's area
     { id: 'duv1',     e: '🍒', t: 'חבר של דובדוב',      d: 'שיחקת באיזור של דובדוב',        v: () => st().duvGames, goal: 1 },
     { id: 'duvPerfect', e: '🌟', t: 'כוכב כיתה א\'',     d: 'הכול נכון במשחק של דובדוב',     v: () => st().duvPerfect, goal: 1 },
-    { id: 'duvBuild25', e: '🧱', t: 'בנאי מילים',        d: 'בנית 25 מילים',                 v: () => st().duvBuilt, goal: 25 },
     { id: 'duvMissing30', e: '🕵️', t: 'בלש אותיות',       d: 'מצאת 30 אותיות חסרות',          v: () => st().duvMissing, goal: 30 },
     { id: 'duvWriter', e: '✍️', t: 'כותב צעיר',          d: 'כתבת 20 מילים',                 v: () => st().duvWritten || 0, goal: 20 },
     { id: 'duvEnglish', e: '🗣️', t: 'Hello!',            d: '30 תשובות נכונות במילים באנגלית', v: () => st().duvEnRight || 0, goal: 30 },
@@ -396,7 +395,7 @@
   ];
 
   // ---------- screens ----------
-  const SCREENS = { home, stars, progress, hebrew, leEnglish, leVocab, leGrammar, lePast, leBuild, leReading, memory, trivia, wordsearch, flash, words, badges, settings, duvduv, duvFirst, duvRead, duvBuild, duvMissing, duvWrite, duvSound, duvRhyme, duvSentence, duvEnglish, english, engVocab, engSpell, engTense, engSignal, engRules, engGrammar8, engForms, engJoin, engReading, tenth, tenVocab, tenGrammar, tenReading, tenWriting, tenListening };
+  const SCREENS = { home, stars, progress, hebrew, leEnglish, leVocab, leGrammar, lePast, leBuild, leReading, memory, trivia, wordsearch, flash, words, badges, settings, duvduv, duvFirst, duvRead, duvBuild, duvMissing, duvWrite, duvSound, duvRhyme, duvSentence, duvSearch, duvEnglish, english, engVocab, engSpell, engTense, engSignal, engRules, engGrammar8, engForms, engJoin, engReading, tenth, tenVocab, tenGrammar, tenReading, tenWriting, tenListening };
   let backTo = '#home';
   function route() {
     const name = (location.hash || '#home').slice(1).split('?')[0];
@@ -766,14 +765,49 @@
   function wordsearchPlay() {
     const L = WS_LEVELS[wsLevel];
     const { g, placed } = wsBuild(L, poolWords());
-    const N = L.size, n = placed.length;
+    wsGame({
+      g, placed, again: wordsearchPlay,
+      clueLabel: 'בנק הפירושים – לכל פירוש מסתתרת מילה בלוח:',
+      clue: p => `<span class="def">${esc(p.w.def)}</span>`,
+      answer: p => esc(p.w.term),
+      onFound: p => record(p.w.id, true),
+      onWin: ({ n, hints, secs, fmt }) => {
+        const stars = hints === 0 ? 3 : hints <= 2 ? 2 : 1;
+        const earned = n + stars * 2;
+        addStars(earned, n, n, hints + ' רמזים');
+        S.stats.wordsearchGames++; S.stats.wordsFound += n;
+        if (wsLevel === 'hard') S.stats.searchHard++;
+        if (hints === 0) S.stats.searchNoHint++;
+        markPlayed(); save();
+        sfx('win'); confetti();
+        h(`<section class="panel center">
+          <h1>מצאת את כל המילים! 🎉</h1>
+          <div class="result-stars">${[1, 2, 3].map(k => `<span class="${k <= stars ? '' : 'off'}">⭐</span>`).join('')}</div>
+          <p>${n} מילים בזמן ${fmt(secs)}${hints ? `, עם ${hints} רמזים` : ', בלי אף רמז! 🦅'} · הרווחת <b>${earned}</b> כוכבים</p>
+          <ul class="mistakes">${placed.map(p => `<li style="background:#f0fdf4"><b>${esc(p.w.term)}</b> – ${esc(p.w.def)}</li>`).join('')}</ul>
+          <div class="row center" style="margin-top:14px">
+            <button class="btn teal" id="again">🔁 עוד תפזורת</button>
+            <button class="btn ghost" data-go="hebrew">${LULI_ICON} לאיזור של לולי</button>
+          </div>
+        </section>`);
+        document.getElementById('again').onclick = wordsearchPlay; bindGo();
+        checkBadges();
+      },
+    });
+  }
+
+  // the word-search board itself, shared by Luli's (definitions) and Duvduv's (pictures) games.
+  // cfg: g (letter grid), placed [{s, cells, found}], clueLabel, clue(p), answer(p), onFound(p), onWin({n, hints, secs, fmt}), again
+  function wsGame(cfg) {
+    const { g, placed } = cfg;
+    const N = g.length, n = placed.length;
     const bank = shuffle(placed);
     let found = 0, secs = 0, hints = 0, color = 0;
     h(`<section>
       <div class="hud"><span>✅ נמצאו: <b id="fd">0</b>/${n}</span><span>💡 רמזים: <b id="hn">0</b></span><span>⏱️ <b id="tm">0:00</b></span></div>
       <div class="ws-layout">
         <div class="ws-board">
-          <div class="ws-grid" id="wsg" style="--n:${N}">
+          <div class="ws-grid ${cfg.big ? 'big' : ''}" id="wsg" style="--n:${N}">
             ${g.map((row, r) => row.map((ch, c) => `<div class="ws-cell" data-r="${r}" data-c="${c}">${ch}</div>`).join('')).join('')}
           </div>
           <div class="row center" style="margin:14px 0">
@@ -782,8 +816,8 @@
           </div>
         </div>
         <div class="panel ws-clues">
-          <div class="label">בנק הפירושים – לכל פירוש מסתתרת מילה בלוח:</div>
-          <ol class="ws-bank">${bank.map(p => `<li data-s="${p.s}"><span class="def">${esc(p.w.def)}</span><span class="ans"></span></li>`).join('')}</ol>
+          <div class="label">${cfg.clueLabel}</div>
+          <ol class="ws-bank ${cfg.bankClass || ''}">${bank.map(p => `<li data-s="${p.s}">${cfg.clue(p)}<span class="ans"></span></li>`).join('')}</ol>
         </div>
       </div>
     </section>`);
@@ -792,7 +826,8 @@
     const cellOf = (r, c) => cellEls[r * N + c];
     const fmt = s => Math.floor(s / 60) + ':' + pad(s % 60);
     every(() => { secs++; document.getElementById('tm').textContent = fmt(secs); }, 1000);
-    document.getElementById('again').onclick = wordsearchPlay;
+    document.getElementById('again').onclick = cfg.again;
+    if (cfg.onClueClick) $app.querySelectorAll('.ws-bank li').forEach(li => li.onclick = () => cfg.onClueClick(placed.find(p => p.s === li.dataset.s)));
 
     function lineCells(a, b) {
       const r0 = +a.dataset.r, c0 = +a.dataset.c, r1 = +b.dataset.r, c1 = +b.dataset.c;
@@ -817,11 +852,12 @@
       cells.forEach(e => { e.className = e.className.replace(/\bf\d\b/g, '').trim() + ' found f' + k; });
       const li = $app.querySelector(`.ws-bank li[data-s="${p.s}"]`);
       li.classList.add('done', 'f' + k);
-      li.querySelector('.ans').textContent = p.w.term;
-      record(p.w.id, true); save();
+      li.querySelector('.ans').innerHTML = cfg.answer(p);
+      if (cfg.onFound) cfg.onFound(p);
+      save();
       document.getElementById('fd').textContent = found;
       sfx('good'); confetti(30);
-      if (found === n) later(win, 900);
+      if (found === n) later(() => { stopTimers(); cfg.onWin({ n, hints, secs, fmt }); }, 900);
     }
 
     // drag from first to last letter, or tap first then last
@@ -862,31 +898,8 @@
       const li = $app.querySelector(`.ws-bank li[data-s="${p.s}"]`);
       li.classList.remove('hint'); void li.offsetWidth; li.classList.add('hint');
     };
-
-    function win() {
-      stopTimers();
-      const stars = hints === 0 ? 3 : hints <= 2 ? 2 : 1;
-      const earned = n + stars * 2;
-      addStars(earned, n, n, hints + ' רמזים');
-      S.stats.wordsearchGames++; S.stats.wordsFound += n;
-      if (wsLevel === 'hard') S.stats.searchHard++;
-      if (hints === 0) S.stats.searchNoHint++;
-      markPlayed(); save();
-      sfx('win'); confetti();
-      h(`<section class="panel center">
-        <h1>מצאת את כל המילים! 🎉</h1>
-        <div class="result-stars">${[1, 2, 3].map(k => `<span class="${k <= stars ? '' : 'off'}">⭐</span>`).join('')}</div>
-        <p>${n} מילים בזמן ${fmt(secs)}${hints ? `, עם ${hints} רמזים` : ', בלי אף רמז! 🦅'} · הרווחת <b>${earned}</b> כוכבים</p>
-        <ul class="mistakes">${placed.map(p => `<li style="background:#f0fdf4"><b>${esc(p.w.term)}</b> – ${esc(p.w.def)}</li>`).join('')}</ul>
-        <div class="row center" style="margin-top:14px">
-          <button class="btn teal" id="again">🔁 עוד תפזורת</button>
-          <button class="btn ghost" data-go="hebrew">${LULI_ICON} לאיזור של לולי</button>
-        </div>
-      </section>`);
-      document.getElementById('again').onclick = wordsearchPlay; bindGo();
-      checkBadges();
-    }
   }
+
 
   // ===== Flash cards =====
   function flash() {
@@ -997,12 +1010,9 @@
   const KID_LETTERS = [...new Set(KIDS.map(k => k.letter))];
   const LETTER_NAMES = window.LETTER_NAMES || {};
   const DUV_GAMES = [
-    { id: 'duvFirst',    emoji: '<b class="emoji-letter">א</b>', title: 'באיזו אות מתחילה?', sub: 'מסתכלים על התמונה ובוחרים אות', tile: 'tile-cherry' },
-    { id: 'duvRead',     emoji: '📖', title: 'קוראים ובוחרים',    sub: 'קוראים מילה ומוצאים תמונה',    tile: 'tile-pink' },
-    { id: 'duvBuild',    emoji: '🧩', title: 'בונים מילה',        sub: 'מסדרים אותיות לפי הסדר',       tile: 'tile-orange' },
+    { id: 'duvSearch',   emoji: '🔎', title: 'תפזורת',            sub: 'מוצאים בלוח את המילים של התמונות', tile: 'tile-green' },
     { id: 'duvMissing',  emoji: '🕵️', title: 'האות החסרה',        sub: 'איזו אות חסרה במילה? (מאתגר!)', tile: 'tile-blue' },
     { id: 'duvWrite',    emoji: '✍️', title: 'כותבים מילה',       sub: 'רואים תמונה וכותבים את כל המילה', tile: 'tile-purple' },
-    { id: 'duvRhyme',    emoji: '🎵', title: 'חרוזים',            sub: 'איזו מילה מתחרזת?',             tile: 'tile-orange' },
     { id: 'duvSentence', emoji: '🧩', title: 'מי אני?',           sub: 'קוראים משפט ומוצאים תמונה',     tile: 'tile-teal' },
     { id: 'duvSound',    emoji: '🔉', title: 'הצליל הראשון',      sub: 'אות וניקוד – באיזה צליל מתחילה?', tile: 'tile-green' },
     { id: 'duvEnglish',  emoji: '🗣️', title: 'מילים באנגלית',     sub: 'צבעים, משפחה, חיות, פירות וירקות', tile: 'tile-indigo' },
@@ -1446,6 +1456,34 @@
       });
     }
     show();
+  }
+
+  // 10. word search with pictures: small board, words go across (right to left) or down
+  function duvSearch() {
+    const N = 6, want = 4;
+    const words = shuffle(KIDS.map(k => ({ k, s: strip(k.w).replace(/[^א-ת]/g, '') })).filter(x => x.s.length >= 2 && x.s.length <= 5));
+    let best = null;
+    for (let attempt = 0; attempt < 30 && !(best && best.placed.length >= want); attempt++) {
+      const g = Array.from({ length: N }, () => Array(N).fill(''));
+      const placed = [];
+      for (const x of words) {
+        if (placed.length >= want) break;
+        if (placed.some(p => p.s.includes(x.s) || x.s.includes(p.s) || p.w.e === x.k.e)) continue;
+        const res = wsPlace(g, x.s, shuffle([[0, 1], [1, 0]]));
+        if (res) placed.push({ w: x.k, s: x.s, cells: res.cells, found: false });
+      }
+      if (!best || placed.length > best.placed.length) best = { g, placed };
+    }
+    best.g.forEach(row => row.forEach((v, c) => { if (!v) row[c] = pick(FILL); }));
+    wsGame({
+      g: best.g, placed: best.placed, again: duvSearch, big: true, bankClass: 'pics',
+      clueLabel: 'מצאו בלוח את המילים של התמונות (לאורך או לרוחב):',
+      clue: p => `<span class="ws-pic">${p.w.e}</span>`,
+      answer: p => `<span class="duv-word-small">${p.w.w}</span>`,
+      onFound: p => say(p.w.w, true),
+      onClueClick: p => { if (voiceOn()) say(p.w.w, true); },
+      onWin: ({ n, hints }) => duvResult(Math.max(n - hints, 0), n, duvSearch),
+    });
   }
 
   // 7. first English words: colors, family, animals, fruit and vegetables
