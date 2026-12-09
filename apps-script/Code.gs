@@ -12,7 +12,8 @@
  * Sheets (created / upgraded by setup()):
  *   Users  – token, name, role (admin / player), created_at, link
  *   Events – one row per finished game, star transfer or gift.
- *            type: game | import | send | receive | gift
+ *            type: game | import | bonus | send | receive | gift
+ *            A game that was part of the daily challenge has "daily:<key> | ..." in its note.
  *
  * Access: this script is only a JSON API. The screens are the static page on
  * GitHub Pages (APP_URL). Each person opens a personal link APP_URL?u=<token>;
@@ -24,7 +25,7 @@
 
 const APP_NAME = 'משחקי מילים';
 const APP_URL = 'https://roycaspi77.github.io/word-games/';
-const VERSION = 1;
+const VERSION = 2; // 2: daily challenge (status in progress(), 'bonus' stars)
 const MAX_TRANSFER = 500;
 
 const HEADERS = {
@@ -113,9 +114,9 @@ function sync(token, items) {
     (items || []).slice(0, 200).forEach(it => {
       const id = String(it.id || '').slice(0, 40);
       if (!id || seen[id]) return;
-      const type = it.type === 'import' ? 'import' : 'game';
+      const type = it.type === 'import' ? 'import' : it.type === 'bonus' ? 'bonus' : 'game';
       if (type === 'import' && events.some(e => e.token === me.token)) return; // import only into an empty history
-      const stars = Math.max(0, Math.min(type === 'import' ? 100000 : 200, Math.round(Number(it.stars) || 0)));
+      const stars = Math.max(0, Math.min(type === 'import' ? 100000 : type === 'bonus' ? 50 : 200, Math.round(Number(it.stars) || 0)));
       const row = [id, it.time ? new Date(it.time) : new Date(), me.token, me.name, type,
         str_(it.area, 20), str_(it.game, 40), num_(it.right), num_(it.total), stars, '', str_(it.note, 300)];
       sh.appendRow(row);
@@ -158,6 +159,8 @@ function progress(token) {
   const events = readAll_('Events');
   const list = me.role === 'admin' ? users : users.filter(u => u.token === me.token);
   const weekAgo = Date.now() - 7 * 864e5;
+  const tz = Session.getScriptTimeZone();
+  const today = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd');
   return {
     admin: me.role === 'admin',
     people: list.map(u => {
@@ -182,6 +185,17 @@ function progress(token) {
         games: games.length,
         week: games.filter(g => new Date(g.time).getTime() >= weekAgo).length,
         days: Object.keys(days).length,
+        // today's daily challenge: the game variants finished today, per area (the app sends "daily:<key>" in the note)
+        daily: games.reduce((acc, g) => {
+          const m = /^daily:([^|]+)/.exec(String(g.note || ''));
+          if (m && Utilities.formatDate(new Date(g.time), tz, 'yyyy-MM-dd') === today) {
+            const list = acc[g.area] || (acc[g.area] = []);
+            const key = m[1].trim();
+            if (list.indexOf(key) < 0) list.push(key);
+          }
+          return acc;
+        }, {}),
+        dailyDate: today,
         last: games.length ? Math.max.apply(null, games.map(g => new Date(g.time).getTime())) : 0,
         areas: areas,
         recent: mine.slice(-25).reverse().map(e => ({

@@ -81,10 +81,20 @@
   // every finished game calls this: it adds the stars here and queues one progress row for the server
   function addStars(n, right, total, note) {
     S.stars += n; updateStars();
-    if (!ONLINE) return;
+    const daily = dailyComplete(); // marks today's challenge item, if this game is one
+    if (!ONLINE) { save(); return; }
     const game = (location.hash || '#home').slice(1);
     S.outbox = S.outbox || [];
-    S.outbox.push({ id: uid(), time: Date.now(), area: areaOf(game.split('?')[0]), game, right, total, stars: n, note: note || '' });
+    S.outbox.push({ id: uid(), time: Date.now(), area: areaOf(game.split('?')[0]), game, right, total, stars: n,
+      note: (daily ? 'daily:' + daily + ' | ' : '') + (note || '') });
+    save(); later0(syncNow, 200);
+  }
+  // stars that are not a game (the daily-challenge bonus)
+  function addBonusStars(n, area, label) {
+    S.stars += n; updateStars();
+    if (!ONLINE) { save(); return; }
+    S.outbox = S.outbox || [];
+    S.outbox.push({ id: uid(), type: 'bonus', time: Date.now(), area, game: label, stars: n, note: '' });
     save(); later0(syncNow, 200);
   }
   function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 10); }
@@ -133,7 +143,20 @@
       profiles[TOKEN] = r.me.name; ls.set(PROFILES, JSON.stringify(profiles));
       setBalance(r.balance);
       await syncNow();
-      if (location.hash === '' || location.hash === '#home') route();
+      // today's daily challenge may have been played on another device: take what the server knows
+      try {
+        const pr = await api('progress', TOKEN);
+        const meP = (pr.people || []).find(p => p.name === r.me.name);
+        if (meP && meP.daily && meP.dailyDate === today()) {
+          const st = dailyState();
+          Object.entries(meP.daily).forEach(([a, keys]) => {
+            const list = st.areas[a] || (st.areas[a] = []);
+            keys.forEach(k => { if (!list.includes(k)) list.push(k); });
+          });
+          save();
+        }
+      } catch (e) { /* older server or offline */ }
+      if (location.hash === '' || location.hash === '#home' || ['#hebrew', '#duvduv', '#english', '#tenth'].includes(location.hash)) route();
     } catch (e) { /* offline */ }
   }
   window.addEventListener('online', () => { helloNow(); });
@@ -163,7 +186,10 @@
 
   // ---------- helpers ----------
   const $app = document.getElementById('app');
-  function h(html) { $app.innerHTML = html; $app.firstElementChild && $app.firstElementChild.classList.add('fade-in'); }
+  function h(html) {
+    $app.innerHTML = html; $app.firstElementChild && $app.firstElementChild.classList.add('fade-in');
+    decorateDaily(); // gold frames on today's challenge games, and the "done" ribbon on a result screen
+  }
   function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
   function shuffle(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
   function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
@@ -367,6 +393,9 @@
     // sharing
     { id: 'giver',    e: '💝', t: 'לב זהב',              d: 'שלחת כוכבים למישהו אחר',        v: () => st().sent || 0, goal: 1 },
     { id: 'giver50',  e: '🎁', t: 'נדיב במיוחד',         d: 'שלחת 50 כוכבים בסך הכול',        v: () => st().sent || 0, goal: 50 },
+    // daily challenge
+    { id: 'daily1',   e: '🎯', t: 'יעד הושג',             d: 'סיימת אתגר יומי שלם',           v: () => st().dailyDays || 0, goal: 1 },
+    { id: 'daily7',   e: '📆', t: 'שבוע של אתגרים',       d: 'סיימת 7 אתגרים יומיים',          v: () => st().dailyDays || 0, goal: 7 },
     // habits and stars
     { id: 'days3',    e: '📅', t: 'מתמיד',               d: 'שיחקת 3 ימים ברצף',             v: dayStreak, goal: 3 },
     { id: 'days7',    e: '🏅', t: 'שבוע של מילים',       d: 'שיחקת 7 ימים ברצף',             v: dayStreak, goal: 7 },
@@ -464,6 +493,7 @@
           <div class="progress"><div style="width:${Math.max(pct, mc ? 2 : 0)}%"></div></div>
         </div>
       </div>
+      ${dailyBanner('luli')}
       <div class="game-grid">
         ${GAMES.map(g => `<button class="game-tile ${g.tile}" data-go="${g.id}"><span class="emoji">${g.emoji}</span><span class="title">${g.title}</span><span class="sub">${g.sub}</span></button>`).join('')}
         <button class="game-tile tile-indigo" data-go="leEnglish"><span class="emoji">🗣️</span><span class="title">אנגלית</span><span class="sub">משחקים באנגלית לכיתה ו'</span></button>
@@ -475,7 +505,7 @@
         <div style="font-size:19px;margin-top:4px">${esc(w.def)}</div>
       </div>
     </section>`);
-    bindGo();
+    bindGo(); bindDailyBanner('luli');
     const sb = document.getElementById('sayW'); if (sb) sb.onclick = () => say(w.term);
   }
   function hash(s) { let x = 0; for (const c of s) x = (x * 31 + c.charCodeAt(0)) | 0; return x; }
@@ -1030,11 +1060,12 @@
           <div>בואו נשחק ונלמד עברית ביחד!</div>
         </div>
       </div>
+      ${dailyBanner('duv')}
       <div class="game-grid">
         ${DUV_GAMES.map(g => `<button class="game-tile ${g.tile}" data-go="${g.id}"><span class="emoji">${g.emoji}</span><span class="title">${g.title}</span><span class="sub">${g.sub}</span></button>`).join('')}
       </div>
     </section>`);
-    bindGo();
+    bindGo(); bindDailyBanner('duv');
   }
 
   function duvDots(results, i, total) {
@@ -1618,11 +1649,12 @@
           <div>אנגלית לכיתה ח': אוצר מילים, ו-Present Simple מול Present Progressive</div>
         </div>
       </div>
+      ${dailyBanner('eng')}
       <div class="game-grid">
         ${EN_GAMES.map(g => `<button class="game-tile ${g.tile}" data-go="${g.id}"><span class="emoji">${g.emoji}</span><span class="title">${g.title}</span><span class="sub">${g.sub}</span></button>`).join('')}
       </div>
     </section>`);
-    bindGo();
+    bindGo(); bindDailyBanner('eng');
   }
 
   function engResult(right, total, again) {
@@ -1996,11 +2028,12 @@
           <div>אנגלית לכיתה י' – לפי רשימת המילים Band III (ובמיוחד Core II של 5 יח"ל) ומבנה הבגרות</div>
         </div>
       </div>
+      ${dailyBanner('ten')}
       <div class="game-grid">
         ${TEN_GAMES.map(g => `<button class="game-tile ${g.tile}" data-go="${g.id}"><span class="emoji">${g.emoji}</span><span class="title">${g.title}</span><span class="sub">${g.sub}</span></button>`).join('')}
       </div>
     </section>`);
-    bindGo();
+    bindGo(); bindDailyBanner('ten');
   }
 
   function tenResult(right, total, again, review, extraHtml) {
@@ -2640,6 +2673,18 @@
     }).catch(() => { const el = document.getElementById('hist'); if (el) el.innerHTML = '<li class="muted">אין חיבור לאינטרנט</li>'; });
   }
 
+  // today's daily challenge of one person: their own area (by name) and any area they played today
+  const AREA_OWNER = { luli: 'לולי', duv: 'דובדוב', eng: 'נושנוש', ten: 'יובלולו' };
+  function dailyStatusHtml(p) {
+    if (!p.daily) return '';
+    const areas = Object.keys(AREA_NAMES).filter(a => (p.name || '').includes(AREA_OWNER[a]) || (p.daily[a] || []).length);
+    if (!areas.length) return '';
+    return '<div class="daily-status">' + areas.map(a => {
+      const total = Math.min(DAILY_SIZE, dailyCatalog(a).length), n = Math.min((p.daily[a] || []).length, total);
+      const cls = n >= total ? 'all' : n ? 'some' : 'none';
+      return `<div class="daily-row ${cls}"><span>🎯 אתגר יומי – ${AREA_NAMES[a]}</span><b>${n >= total ? '🏆 ' : ''}${n}/${total}</b></div>`;
+    }).join('') + '</div>';
+  }
   // ===== Progress: parents see everyone, a player sees themself =====
   function progress() {
     if (!ONLINE) { h(`<section>${needLink()}</section>`); return; }
@@ -2649,7 +2694,8 @@
       const cards = r.people.filter(p => r.admin ? p.role !== 'admin' || p.games : true);
       h(`<section>
         <div class="panel"><h2>📊 ${r.admin ? 'ההתקדמות של כולם' : 'ההתקדמות שלי'}</h2>
-          <p class="muted">משחקים שהסתיימו, לפי איזור. "השבוע" = 7 הימים האחרונים.</p></div>
+          <p class="muted">משחקים שהסתיימו, לפי איזור. "השבוע" = 7 הימים האחרונים.</p>
+          ${r.people.length && r.people[0].daily === undefined ? '<p class="why">כדי לראות כאן את האתגר היומי צריך לעדכן את השרת (Code.gs – גרסה 2).</p>' : ''}</div>
         <div class="progress-grid">${cards.map(p => `
           <div class="panel person">
             <div class="person-head">
@@ -2662,6 +2708,7 @@
               <div class="stat"><b>${p.days}</b>ימי משחק</div>
             </div>
             <div class="muted" style="margin:10px 0">שיחק לאחרונה: <b>${ago(p.last)}</b></div>
+            ${dailyStatusHtml(p)}
             ${Object.keys(p.areas).length ? `<table class="area-table">
               <tr><th>איזור</th><th>משחקים</th><th>השבוע</th><th>הצלחה</th></tr>
               ${Object.entries(p.areas).map(([a, x]) => {
@@ -3098,6 +3145,182 @@
     $app.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { sfx('tap'); location.hash = '#leReading?p=' + b.dataset.p; });
   }
 
+  // ===== Daily challenge: each day, 10 game variants per area =====
+  // An item: key (what is played, e.g. "tenGrammar:mod"), t (title), route (where "go" opens),
+  // screen + chips (where to draw the gold frame), set() (choose the settings before opening).
+  const DAILY_SIZE = 10;
+  function dailyCatalog(area) {
+    const it = (key, t, route, set, chips, screen) => ({ key, t, route, set: set || (() => {}), chips: chips || [], screen: screen || route.split('?')[0] });
+    if (area === 'luli') return [
+      it('memory:8', 'משחק הזיכרון – 8 זוגות', 'memory', () => { memPairs = 8; }, ['[data-n="8"]']),
+      it('memory:32', 'משחק הזיכרון – 32 זוגות', 'memory', () => { memPairs = 32; }, ['[data-n="32"]']),
+      it('trivia:word', 'טריוויה – מה פירוש המילה?', 'trivia', () => { trMode = 'word'; }, ['[data-m="word"]']),
+      it('trivia:def', 'טריוויה – איזו מילה מתאימה?', 'trivia', () => { trMode = 'def'; }, ['[data-m="def"]']),
+      ...['easy', 'medium', 'hard'].map(l => it('wordsearch:' + l, 'תפזורת – ' + { easy: 'קל', medium: 'בינוני', hard: 'קשה' }[l], 'wordsearch', () => { wsLevel = l; }, [`[data-l="${l}"]`])),
+      it('flash', 'כרטיסיות', 'flash'),
+      ...[['pic', 'תמונה'], ['def', 'הגדרה'], ['opp', 'הפכים'], ['fill', 'השלמה']].map(([k, l]) => it('leVocab:' + k, 'אנגלית – אוצר מילים: ' + l, 'leVocab', () => { leVocabType = k; }, [`[data-t="${k}"]`])),
+      ...Object.entries(LE_TOPICS).map(([k, l]) => it('leGrammar:' + k, 'אנגלית – דקדוק: ' + l, 'leGrammar', () => { leTopic = k; }, [`[data-t="${k}"]`])),
+      it('lePast:irr', 'אנגלית – Past Simple: פעלים לא רגילים', 'lePast', () => { lePastKind = 'irr'; }, ['[data-k="irr"]']),
+      it('lePast:reg', 'אנגלית – Past Simple: פעלים רגילים', 'lePast', () => { lePastKind = 'reg'; }, ['[data-k="reg"]']),
+      it('leBuild', 'אנגלית – בונים משפט', 'leBuild'),
+      ...LE_READING.map((r, k) => it('leReading:' + k, 'אנגלית – קריאה: ' + r.title, 'leReading?p=' + k, null, [`[data-p="${k}"]`], 'leReading')),
+    ];
+    if (area === 'duv') return [
+      it('duvSearch', 'תפזורת', 'duvSearch'), it('duvMissing', 'האות החסרה', 'duvMissing'), it('duvWrite', 'כותבים מילה', 'duvWrite'),
+      it('duvSentence', 'מי אני?', 'duvSentence'), it('duvSound', 'הצליל הראשון', 'duvSound'),
+      ...Object.entries(KIDS_EN).map(([k, c]) => it('duvEnglish:' + k, 'אנגלית – ' + c.title.replace(/^\S+\s/, ''), 'duvEnglish', () => { duvEnCat = k; }, [`[data-c="${k}"]`])),
+    ];
+    if (area === 'eng') return [
+      ...['en', 'he'].flatMap(m => EN_LISTS.map(l => it(`engVocab:${m}:${l}`, `אוצר מילים – ${m === 'en' ? 'English ← עברית' : 'עברית ← English'} (${(window.EN_LIST_NAMES || {})[l] || 'רשימה ' + l})`, 'engVocab', () => { enVocabMode = m; enList = String(l); }, [`[data-m="${m}"]`, `[data-list="${l}"]`]))),
+      ...EN_LISTS.map(l => it('engSpell:' + l, `איות (${(window.EN_LIST_NAMES || {})[l] || 'רשימה ' + l})`, 'engSpell', () => { enList = String(l); }, [`[data-list="${l}"]`])),
+      it('engTense:choose', 'הווה פשוט או מתמשך – בחירה', 'engTense', () => { enTenseMode = 'choose'; }, ['[data-m="choose"]']),
+      it('engTense:type', 'הווה פשוט או מתמשך – הקלדה', 'engTense', () => { enTenseMode = 'type'; }, ['[data-m="type"]']),
+      it('engSignal', 'מילות זמן', 'engSignal'),
+      ...Object.entries(EN_TOPICS8).map(([k, l]) => it('engGrammar8:' + k, "דקדוק כיתה ח' – " + l, 'engGrammar8', () => { engTopic8 = k; }, [`[data-t="${k}"]`])),
+      it('engForms:choose', 'V1 · V2 · V3 – בחירה', 'engForms', () => { engFormsMode = 'choose'; }, ['[data-m="choose"]']),
+      it('engForms:type', 'V1 · V2 · V3 – הקלדה', 'engForms', () => { engFormsMode = 'type'; }, ['[data-m="type"]']),
+      it('engJoin', 'מחברים משפטים', 'engJoin'),
+      ...EN_READING.map((r, k) => it('engReading:' + k, 'קריאה: ' + r.title, 'engReading?p=' + k, null, [`[data-p="${k}"]`], 'engReading')),
+    ];
+    if (area === 'ten') return [
+      ...['meaning', 'context', 'spell'].flatMap(m => ['5', '4'].map(l => it(`tenVocab:${m}:${l}`, `אוצר מילים – ${{ meaning: 'מה הפירוש?', context: 'השלמת משפטים', spell: 'כותבים באנגלית' }[m]} (${l} יח"ל)`, 'tenVocab', () => { tenVocabMode = m; tenLevel = l; }, [`[data-m="${m}"]`, `[data-l="${l}"]`]))),
+      it('tenVocab:chunks', 'אוצר מילים – ביטויים של 5 יח"ל', 'tenVocab', () => { tenVocabMode = 'chunks'; }, ['[data-m="chunks"]']),
+      ...Object.entries(TEN_TOPICS).map(([k, l]) => it('tenGrammar:' + k, 'דקדוק – ' + l, 'tenGrammar', () => { tenTopic = k; }, [`[data-t="${k}"]`])),
+      ...TEN_READING.map((r, k) => it('tenReading:' + k, 'הבנת הנקרא – ' + r.title, 'tenReading?p=' + k, null, [`[data-p="${k}"]`], 'tenReading')),
+      it('tenLinkers', 'כתיבה – מילות קישור', 'tenWriting?l=1', null, ['#link'], 'tenWriting'),
+      ...TEN_LISTENING.map((c, k) => it('tenClip:' + k, 'הבנת הנשמע – ' + c.title, 'tenListening?c=' + k, null, [`[data-c="${k}"]`], 'tenListening')),
+      it('tenDict', 'הבנת הנשמע – הכתבה', 'tenListening?d=1', null, ['#dict'], 'tenListening'),
+    ];
+    return [];
+  }
+  // which game variant is being played right now (same keys as the catalog)
+  function currentDailyKey() {
+    const name = (location.hash || '#home').slice(1).split('?')[0];
+    const p = qp('p');
+    switch (name) {
+      case 'memory': return 'memory:' + memPairs;
+      case 'trivia': return 'trivia:' + trMode;
+      case 'wordsearch': return 'wordsearch:' + wsLevel;
+      case 'leVocab': return 'leVocab:' + leVocabType;
+      case 'leGrammar': return 'leGrammar:' + leTopic;
+      case 'lePast': return 'lePast:' + lePastKind;
+      case 'leReading': return 'leReading:' + p;
+      case 'duvEnglish': return 'duvEnglish:' + duvEnCat;
+      case 'engVocab': return `engVocab:${enVocabMode}:${enList}`;
+      case 'engSpell': return 'engSpell:' + enList;
+      case 'engTense': return 'engTense:' + enTenseMode;
+      case 'engGrammar8': return 'engGrammar8:' + engTopic8;
+      case 'engForms': return 'engForms:' + engFormsMode;
+      case 'engReading': return 'engReading:' + p;
+      case 'tenVocab': return tenVocabMode === 'chunks' ? 'tenVocab:chunks' : `tenVocab:${tenVocabMode}:${tenLevel}`;
+      case 'tenGrammar': return 'tenGrammar:' + tenTopic;
+      case 'tenReading': return 'tenReading:' + p;
+      case 'tenWriting': return qp('l') ? 'tenLinkers' : null;
+      case 'tenListening': return qp('d') ? 'tenDict' : 'tenClip:' + qp('c');
+      default: return name;
+    }
+  }
+  // a small seeded random generator, so a player gets the same 10 games on every device
+  function seeded(seedText) {
+    let x = hash(seedText) >>> 0 || 1;
+    return () => { x ^= x << 13; x >>>= 0; x ^= x >>> 17; x ^= x << 5; x >>>= 0; return x / 4294967296; };
+  }
+  function dailyState() {
+    const d = today();
+    if (!S.daily || S.daily.date !== d) S.daily = { date: d, areas: {} };
+    return S.daily;
+  }
+  // today's items of an area, in a fixed order
+  function dailyItems(area) {
+    const cat = dailyCatalog(area);
+    const rnd = seeded(today() + '|' + (TOKEN || 'local') + '|' + area);
+    const order = cat.map(x => ({ x, r: rnd() })).sort((a, b) => a.r - b.r).map(o => o.x);
+    return order.slice(0, Math.min(DAILY_SIZE, order.length));
+  }
+  const dailyDone = area => (dailyState().areas[area] || []);
+  function dailyComplete() {
+    const name = (location.hash || '#home').slice(1).split('?')[0];
+    const area = areaOf(name), key = currentDailyKey();
+    if (!key) return null;
+    const items = dailyItems(area);
+    if (!items.some(x => x.key === key)) return null;
+    const st = dailyState(), done = st.areas[area] || (st.areas[area] = []);
+    if (done.includes(key)) return null;
+    done.push(key);
+    pendingRibbon = { n: done.length, total: items.length };
+    if (done.length === items.length) {
+      S.stats.dailyDays = (S.stats.dailyDays || 0) + 1;
+      later0(() => { addBonusStars(10, area, 'dailyBonus'); sfx('badge'); confetti(); toast('🏆 סיימת את כל האתגר היומי! +10 כוכבים'); checkBadges(); }, 1500);
+    } else later0(() => toast(`🎯 אתגר יומי: ${done.length}/${items.length}`), 1200);
+    return key;
+  }
+  let pendingRibbon = null;
+
+  // the banner at the top of an area's main screen
+  function dailyBanner(area) {
+    const items = dailyItems(area);
+    if (!items.length) return '';
+    const done = dailyDone(area);
+    const n = items.filter(x => done.includes(x.key)).length;
+    const all = n === items.length;
+    const open = !(S.dailyFolded || {})[area];
+    return `<details class="panel daily-banner ${all ? 'complete' : ''}" id="dailyBox" ${open ? 'open' : ''}>
+      <summary class="daily-head">
+        <span class="daily-title">🎯 האתגר היומי <small>${open ? '▲' : '▼'}</small></span>
+        <span class="daily-count">${n}/${items.length}</span>
+      </summary>
+      <div class="progress small"><div style="width:${Math.round(n * 100 / items.length)}%"></div></div>
+      ${all ? '<div class="daily-all">🏆 כל הכבוד! סיימת את כל המשחקים של היום</div>' : ''}
+      <div class="daily-items">${items.map((x, k) => `<button class="daily-item ${done.includes(x.key) ? 'done' : ''}" data-daily="${k}">${done.includes(x.key) ? '✅' : '⬜'} ${esc(x.t)}</button>`).join('')}</div>
+    </details>`;
+  }
+  function bindDailyBanner(area) {
+    const box = document.getElementById('dailyBox');
+    if (box) box.addEventListener('toggle', () => {
+      S.dailyFolded = S.dailyFolded || {}; S.dailyFolded[area] = !box.open; save();
+      const s = box.querySelector('.daily-title small'); if (s) s.textContent = box.open ? '▲' : '▼';
+    });
+    const items = dailyItems(area);
+    $app.querySelectorAll('[data-daily]').forEach(b => b.onclick = () => {
+      const x = items[+b.dataset.daily];
+      sfx('tap'); x.set();
+      const target = '#' + x.route;
+      if (location.hash === target) route(); else location.hash = target;
+    });
+  }
+  // gold frames: tiles of an area (or of Luli's English) and chips / rows of a game's setup screen
+  function decorateDaily() {
+    const name = (location.hash || '#home').slice(1).split('?')[0];
+    const area = areaOf(name);
+    if (name === 'home' || name === 'badges' || name === 'settings' || name === 'stars' || name === 'progress') return;
+    const items = dailyItems(area), done = dailyDone(area);
+    if (!items.length) return;
+    const base = x => x.route.split('?')[0];
+    // game tiles
+    $app.querySelectorAll('.game-tile[data-go]').forEach(tile => {
+      const go = tile.dataset.go;
+      const mine = items.filter(x => base(x) === go || (go === 'leEnglish' && base(x).startsWith('le')));
+      if (!mine.length) return;
+      const n = mine.filter(x => done.includes(x.key)).length;
+      tile.classList.add('daily'); if (n === mine.length) tile.classList.add('daily-done');
+      tile.insertAdjacentHTML('beforeend', `<span class="daily-tag">🎯 ${n}/${mine.length}</span>`);
+    });
+    // chips and rows on this game's own screen (only when no question is showing)
+    if (!$app.querySelector('.q-card, .ws-grid, .read-layout, .duv-card, .en-cards') || $app.querySelector('.en-cards')) {
+      items.filter(x => x.screen === name && x.chips.length).forEach(x => {
+        x.chips.forEach(sel => $app.querySelectorAll(sel).forEach(el => {
+          el.classList.add('daily');
+          if (done.includes(x.key)) el.classList.add('daily-done');
+        }));
+      });
+    }
+    // the ribbon on the result screen right after a challenge game was finished
+    if (pendingRibbon && $app.querySelector('.result-stars')) {
+      const r = pendingRibbon; pendingRibbon = null;
+      $app.firstElementChild.insertAdjacentHTML('afterbegin', `<div class="daily-ribbon">🎯 המשחק הזה היה חלק מהאתגר היומי – בוצע! (${r.n}/${r.total})</div>`);
+    }
+  }
+
   // ===== Achievements =====
   function badges() {
     const st = S.stats;
@@ -3172,7 +3395,7 @@
   }
 
   // test hook
-  window.WordGames = { WORDS, state: () => S, tooClose };
+  window.WordGames = { WORDS, state: () => S, tooClose, dailyItems: a => dailyItems(a).map(x => x.key) };
 
   document.getElementById('starsPill').onclick = () => { sfx('tap'); location.hash = '#stars'; };
   updateStars();

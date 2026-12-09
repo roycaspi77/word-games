@@ -55,6 +55,14 @@ The home screen has three areas plus achievements:
 
 Progress is saved on each device (localStorage).
 
+## Daily challenge
+Every day, each player gets 10 games per area (Duvduv's area has 9, all of its game variants). A "game" is one variant, such as "דקדוק – Modals" or "אוצר מילים – השלמת משפטים (5 יח"ל)".
+- **Choosing the games:** the picks come from a seed of the date, the player and the area, so a player sees the same 10 on every device. The catalogs are in `dailyCatalog()` in `docs/app.js`.
+- **Banner:** "🎯 האתגר היומי" sits at the top of each area's screen. It lists the games and opens each one already set up, and it folds away with a tap.
+- **Gold frames:** the area's game tiles (with a 🎯 n/m count), the mode and topic chips and the reading or listening rows that belong to today's challenge are framed. They turn green ✅ when done.
+- **Finishing:** a game counts when it's finished with the same settings, however it was opened. The result screen then shows a "🎯 בוצע" ribbon. Finishing all of them gives +10 bonus stars and badges.
+- **With the backend:** each completed game is sent with `daily:<key>` in its note. The 📊 progress screen shows every player's daily status, and a new device takes today's completed games from the server.
+
 ## Progress and stars (optional backend)
 With the backend, each person opens a personal link (`…/word-games/?u=<token>`).
 - **Progress:** every finished game is sent as one row (who, area, game, score, stars). Parents see everyone on the 📊 screen; a kid sees only their own.
