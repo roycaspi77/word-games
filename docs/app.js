@@ -1491,10 +1491,10 @@
 
   // 10. word search with pictures: small board, words go across (right to left) or down
   function duvSearch() {
-    const N = 7, want = 6; // 6 pictures on a 7x7 board
-    const words = shuffle(KIDS.map(k => ({ k, s: strip(k.w).replace(/[^א-ת]/g, '') })).filter(x => x.s.length >= 2 && x.s.length <= 5));
+    const N = 9, want = 10; // 10 pictures on a 9x9 board
+    const words = shuffle(KIDS.map(k => ({ k, s: strip(k.w).replace(/[^א-ת]/g, '') })).filter(x => x.s.length >= 2 && x.s.length <= 6));
     let best = null;
-    for (let attempt = 0; attempt < 30 && !(best && best.placed.length >= want); attempt++) {
+    for (let attempt = 0; attempt < 60 && !(best && best.placed.length >= want); attempt++) {
       const g = Array.from({ length: N }, () => Array(N).fill(''));
       const placed = [];
       for (const x of words) {
