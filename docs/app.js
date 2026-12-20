@@ -332,8 +332,8 @@
     // memory
     { id: 'mem1',     e: '🧠', t: 'זיכרון של פיל',     d: 'סיימת משחק זיכרון',             v: () => st().memoryGames, goal: 1 },
     { id: 'mem3',     e: '✨', t: 'זיכרון צילומי',     d: '3 כוכבים במשחק זיכרון',         v: () => st().memoryThreeStars, goal: 1 },
-    { id: 'mem32',    e: '🦁', t: 'לב של אריה',        d: 'סיימת זיכרון בינוני (32 זוגות)', v: () => st().memoryBest[32] ? 1 : 0, goal: 1 },
-    { id: 'memPro',   e: '🐘', t: 'אלוף הזיכרון',      d: 'סיימת זיכרון קשה (64 זוגות)',    v: () => st().memoryBest[64] ? 1 : 0, goal: 1 },
+    { id: 'mem32',    e: '🦁', t: 'לב של אריה',        d: 'סיימת זיכרון מאתגר (16 זוגות)', v: () => st().memoryBest[16] ? 1 : 0, goal: 1 },
+    { id: 'memPro',   e: '🐘', t: 'אלוף הזיכרון',      d: '16 זוגות ב-26 תורות או פחות',   v: () => st().memoryBest[16] && st().memoryBest[16] <= 26 ? 1 : 0, goal: 1 },
     { id: 'mem10',    e: '🎴', t: 'מהפך קלפים',        d: 'סיימת 10 משחקי זיכרון',         v: () => st().memoryGames, goal: 10 },
     // trivia
     { id: 'triv1',    e: '❓', t: 'יודע תשובות',       d: 'סיימת סבב טריוויה',             v: () => st().triviaGames, goal: 1 },
@@ -512,7 +512,7 @@
   function bindGo() { $app.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { sfx('tap'); location.hash = '#' + b.dataset.go; }); }
 
   // ===== Memory game =====
-  const MEM_LEVELS = [[8, '😊 קל – 8 זוגות'], [32, '😎 בינוני – 32 זוגות'], [64, '🤯 קשה – 64 זוגות']];
+  const MEM_LEVELS = [[8, '😊 קל – 8 זוגות'], [16, '😎 מאתגר – 16 זוגות']];
   let memPairs = 8;
   function memory() {
     h(`<section class="panel">
@@ -532,7 +532,7 @@
 
   function memoryPlay() {
     const src = poolWords();
-    let chosen = choose(src, memPairs, w => w.def.length <= (memPairs >= 32 ? 40 : 48));
+    let chosen = choose(src, memPairs, w => w.def.length <= (memPairs >= 16 ? 40 : 48));
     if (chosen.length < memPairs) chosen = choose(src, memPairs); // small pools: allow long definitions
     const n = chosen.length;
     const cards = shuffle(chosen.flatMap(w => [{ w, kind: 'term' }, { w, kind: 'def' }]));
@@ -540,7 +540,7 @@
     h(`<section>
       <div class="hud"><span>🔄 תורות: <b id="mv">0</b></span><span>✅ זוגות: <b id="pr">0</b>/${n}</span><span>⏱️ <b id="tm">0:00</b></span></div>
       <div class="legend"><span><i style="background:#ede9fe"></i>מילה</span><span><i style="background:#ffedd5"></i>פירוש</span></div>
-      <div class="mem-grid ${n >= 64 ? 'xl' : n >= 32 ? 'lg' : ''}" id="grid">
+      <div class="mem-grid ${n >= 16 ? 'lg' : ''}" id="grid">
         ${cards.map((c, i) => `<button class="mcard" data-i="${i}" aria-label="קלף ${i + 1}"><div class="inner">
           <div class="face back">?</div>
           <div class="face front ${c.kind}">${esc(c.kind === 'term' ? c.w.term : c.w.def)}</div></div></button>`).join('')}
@@ -3153,7 +3153,7 @@
     const it = (key, t, route, set, chips, screen) => ({ key, t, route, set: set || (() => {}), chips: chips || [], screen: screen || route.split('?')[0] });
     if (area === 'luli') return [
       it('memory:8', 'משחק הזיכרון – 8 זוגות', 'memory', () => { memPairs = 8; }, ['[data-n="8"]']),
-      it('memory:32', 'משחק הזיכרון – 32 זוגות', 'memory', () => { memPairs = 32; }, ['[data-n="32"]']),
+      it('memory:16', 'משחק הזיכרון – 16 זוגות', 'memory', () => { memPairs = 16; }, ['[data-n="16"]']),
       it('trivia:word', 'טריוויה – מה פירוש המילה?', 'trivia', () => { trMode = 'word'; }, ['[data-m="word"]']),
       it('trivia:def', 'טריוויה – איזו מילה מתאימה?', 'trivia', () => { trMode = 'def'; }, ['[data-m="def"]']),
       ...['easy', 'medium', 'hard'].map(l => it('wordsearch:' + l, 'תפזורת – ' + { easy: 'קל', medium: 'בינוני', hard: 'קשה' }[l], 'wordsearch', () => { wsLevel = l; }, [`[data-l="${l}"]`])),
