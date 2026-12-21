@@ -1,10 +1,12 @@
-// Luli's study plan (from Dad): 13 days of practice tasks, then 3 days with one simulation test a day.
+// Luli's study plan (from Dad): 11 days of practice tasks, then 3 days with one simulation test a day.
 // Each day 3-4 tasks are drawn from the tasks not done yet (the same draw on every device).
 // A task Luli did not mark as done goes back into the draw on another day.
 // Ids are stable: never reuse or reorder an id, or marks already made will point at the wrong task.
 window.LULI_PLAN = {
-  start: '2026-12-21', // day 1
-  days: 13,            // practice days
+  start: '2026-12-22', // day 1
+  days: 11,            // practice days: Dec 22 – Jan 1, then the tests on Jan 2, 3, 4
+  // tasks with a fixed day: shown on that day (and never before it); if not done, they go back into the draw
+  pinned: { t35: '2026-12-22', t36: '2026-12-23', t37: '2026-12-24', t38: '2026-12-25', t39: '2026-12-26' },
   starsTask: 5,        // stars for marking a task done
   starsTest: 20,       // stars for marking a test done
   tasks: [

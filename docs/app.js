@@ -3432,10 +3432,14 @@
       if (d >= total && (date > now || !(remT.length + remX.length))) break;
       let ids;
       if (d < PLAN.days) {
+        const pinned = PLAN.pinned || {};
         const n = Math.min(remT.length, Math.max(3, Math.ceil(remT.length / (PLAN.days - d))));
+        const fixed = remT.filter(id => pinned[id] === date);
+        // tasks with a later fixed day are not drawn before it
+        const pool = remT.filter(id => !fixed.includes(id) && !(pinned[id] && pinned[id] > date));
         const rnd = seeded('luliPlan|' + date);
         // tasks shown yesterday (and not done) wait for another day when possible
-        ids = remT.map(id => ({ id, r: rnd() + (prev.includes(id) ? 1 : 0) })).sort((a, b) => a.r - b.r).slice(0, n).map(o => o.id);
+        ids = [...fixed, ...pool.map(id => ({ id, r: rnd() + (prev.includes(id) ? 1 : 0) })).sort((a, b) => a.r - b.r).slice(0, Math.max(0, n - fixed.length)).map(o => o.id)];
       } else {
         // test days: what is left from the practice days, plus the next test (after the end: everything left)
         ids = [...remT, ...remX.slice(0, d >= total ? remX.length : 1)];
