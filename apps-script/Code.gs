@@ -25,7 +25,7 @@
 
 const APP_NAME = 'משחקי מילים';
 const APP_URL = 'https://roycaspi77.github.io/word-games/';
-const VERSION = 2; // 2: daily challenge (status in progress(), 'bonus' stars)
+const VERSION = 3; // 2: daily challenge (status in progress(), 'bonus' stars); 3: Luli's study plan ('task' rows, tasks in progress())
 const MAX_TRANSFER = 500;
 
 const HEADERS = {
@@ -114,9 +114,9 @@ function sync(token, items) {
     (items || []).slice(0, 200).forEach(it => {
       const id = String(it.id || '').slice(0, 40);
       if (!id || seen[id]) return;
-      const type = it.type === 'import' ? 'import' : it.type === 'bonus' ? 'bonus' : 'game';
+      const type = ['import', 'bonus', 'task'].indexOf(it.type) >= 0 ? it.type : 'game';
       if (type === 'import' && events.some(e => e.token === me.token)) return; // import only into an empty history
-      const stars = Math.max(0, Math.min(type === 'import' ? 100000 : type === 'bonus' ? 50 : 200, Math.round(Number(it.stars) || 0)));
+      const stars = Math.max(0, Math.min(type === 'import' ? 100000 : type === 'bonus' || type === 'task' ? 50 : 200, Math.round(Number(it.stars) || 0)));
       const row = [id, it.time ? new Date(it.time) : new Date(), me.token, me.name, type,
         str_(it.area, 20), str_(it.game, 40), num_(it.right), num_(it.total), stars, '', str_(it.note, 300)];
       sh.appendRow(row);
@@ -196,6 +196,15 @@ function progress(token) {
           return acc;
         }, {}),
         dailyDate: today,
+        // study-plan items marked done (the app sends "task:<id>@<date> | title" in the note): id -> first date
+        tasks: mine.reduce((acc, e) => {
+          const m = /^task:([^@\s|]+)(?:@(\d{4}-\d\d-\d\d))?/.exec(String(e.note || ''));
+          if (m) {
+            const d = m[2] || Utilities.formatDate(new Date(e.time), tz, 'yyyy-MM-dd');
+            if (!acc[m[1]] || d < acc[m[1]]) acc[m[1]] = d;
+          }
+          return acc;
+        }, {}),
         last: games.length ? Math.max.apply(null, games.map(g => new Date(g.time).getTime())) : 0,
         areas: areas,
         recent: mine.slice(-25).reverse().map(e => ({

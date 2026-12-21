@@ -490,6 +490,35 @@ body.ten { background: linear-gradient(160deg, #fed7aa 0%, #fde68a 45%, #fecaca 
   font-family: var(--font-body); text-align: right;
 }
 .daily-item.done { background: #dcfce7; border-color: #86efac; color: #166534; }
+/* Luli's study plan: a purple block inside the (gold) daily banner */
+.daily-count.plan-count { background: #7c3aed; font-size: 18px; }
+.plan-box { margin-top: 12px; border: 3px solid #a78bfa; border-radius: 18px; background: linear-gradient(135deg, #f5f3ff, #ede9fe); padding: 10px 12px; }
+.plan-box.complete { border-color: #22c55e; }
+.plan-head { display: flex; justify-content: space-between; align-items: center; font-family: var(--font-title); font-size: 19px; font-weight: 800; color: #5b21b6; }
+.plan-head small { font-size: 13px; color: #7c3aed; font-weight: 600; margin-inline-start: 6px; }
+.plan-head b { background: #7c3aed; color: #fff; border-radius: 999px; padding: 1px 12px; }
+.plan-item { display: flex; justify-content: space-between; align-items: center; gap: 10px; background: #fff; border: 2px solid #ddd6fe; border-radius: 14px; padding: 8px 10px; margin-top: 8px; font-weight: 600; color: #3b0764; }
+.plan-item.test { border-color: #f472b6; background: #fdf2f8; }
+.plan-item.done { background: #dcfce7; border-color: #86efac; color: #166534; }
+.plan-item.done span { text-decoration: line-through; text-decoration-color: #16a34a88; }
+.plan-item small { color: #16a34a; font-weight: 700; white-space: nowrap; }
+.plan-done { background: #7c3aed; color: #fff; white-space: nowrap; flex-shrink: 0; }
+.plan-done.sure { background: #db2777; }
+.plan-link, .plan-btn { display: inline-block; margin-top: 10px; font-weight: 700; color: #6d28d9; text-decoration: none; }
+.plan-btn { background: #ede9fe; border-radius: 999px; padding: 6px 14px; margin: 0 0 10px; }
+.plan-legend { font-size: 14px; color: #6b7280; margin-top: 10px; }
+.plan-table-wrap { overflow-x: auto; }
+.plan-table { width: 100%; border-collapse: collapse; }
+.plan-table th { background: #ede9fe; color: #5b21b6; padding: 8px; text-align: right; }
+.plan-table td { border-top: 1px solid #e5e7eb; padding: 8px; vertical-align: top; }
+.plan-table td:first-child, .plan-table td:nth-child(2), .plan-table td:last-child { white-space: nowrap; text-align: center; }
+.plan-table tr.now td { background: #fef3c7; }
+.plan-table tr.future td { color: #6b7280; }
+.plan-table tr.test-day td:first-child { color: #db2777; font-weight: 800; }
+.plan-cell { padding: 2px 0; }
+.plan-cell.test { font-weight: 700; color: #be185d; }
+.plan-cell small { color: #6b7280; }
+.plan-left { columns: 2 260px; padding-inline-start: 18px; }
 .game-tile.daily { position: relative; outline: 5px solid #fbbf24; outline-offset: 3px; }
 .game-tile.daily-done { outline-color: #4ade80; }
 .daily-tag {

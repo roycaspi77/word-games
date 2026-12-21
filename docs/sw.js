@@ -1,6 +1,6 @@
 // Offline support. Bump VERSION whenever any file in docs/ changes.
-const VERSION = 'wordgames-v31';
-const FILES = ['./', 'index.html', 'config.js?v=31', 'styles.css?v=31', 'app.js?v=31', 'words.js?v=31', 'kids-words.js?v=31', 'english-data.js?v=31', 'tenth-data.js?v=31', 'luli-english.js?v=31', 'manifest.webmanifest',
+const VERSION = 'wordgames-v32';
+const FILES = ['./', 'index.html', 'config.js?v=32', 'styles.css?v=32', 'app.js?v=32', 'words.js?v=32', 'kids-words.js?v=32', 'english-data.js?v=32', 'tenth-data.js?v=32', 'luli-english.js?v=32', 'luli-plan.js?v=32', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png'];
 
 self.addEventListener('install', e => {

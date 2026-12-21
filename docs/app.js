@@ -147,6 +147,12 @@
       try {
         const pr = await api('progress', TOKEN);
         const meP = (pr.people || []).find(p => p.name === r.me.name);
+        // Luli's plan marks made on another device
+        if (meP && meP.tasks) {
+          S.plan = S.plan || {};
+          Object.entries(meP.tasks).forEach(([id, d]) => { if (!S.plan[id] || d < S.plan[id]) S.plan[id] = d; });
+          save();
+        }
         if (meP && meP.daily && meP.dailyDate === today()) {
           const st = dailyState();
           Object.entries(meP.daily).forEach(([a, keys]) => {
@@ -424,7 +430,7 @@
   ];
 
   // ---------- screens ----------
-  const SCREENS = { home, stars, progress, hebrew, leEnglish, leVocab, leGrammar, lePast, leBuild, leReading, memory, trivia, wordsearch, flash, words, badges, settings, duvduv, duvFirst, duvRead, duvBuild, duvMissing, duvWrite, duvSound, duvRhyme, duvSentence, duvSearch, duvEnglish, duvMath, english, engVocab, engSpell, engTense, engSignal, engRules, engGrammar8, engForms, engJoin, engReading, tenth, tenVocab, tenGrammar, tenReading, tenWriting, tenListening };
+  const SCREENS = { home, stars, progress, luliPlan, hebrew, leEnglish, leVocab, leGrammar, lePast, leBuild, leReading, memory, trivia, wordsearch, flash, words, badges, settings, duvduv, duvFirst, duvRead, duvBuild, duvMissing, duvWrite, duvSound, duvRhyme, duvSentence, duvSearch, duvEnglish, duvMath, english, engVocab, engSpell, engTense, engSignal, engRules, engGrammar8, engForms, engJoin, engReading, tenth, tenVocab, tenGrammar, tenReading, tenWriting, tenListening };
   let backTo = '#home';
   function route() {
     const name = (location.hash || '#home').slice(1).split('?')[0];
@@ -480,7 +486,7 @@
 
   // ===== Luli's area (האיזור של לולי): the vocabulary games for 6th grade =====
   const LULI_ICON = '🍭';
-  const LULI_SCREENS = ['hebrew', 'memory', 'trivia', 'wordsearch', 'flash', 'words'];
+  const LULI_SCREENS = ['hebrew', 'memory', 'trivia', 'wordsearch', 'flash', 'words', 'luliPlan'];
   function hebrew() {
     const w = WORDS[Math.abs(hash(today())) % WORDS.length];
     const mc = masteredCount(), pct = Math.round(mc * 100 / WORDS.length);
@@ -2736,7 +2742,7 @@
     // my history of sent / received stars
     api('progress', TOKEN).then(r => {
       const mine = r.people.find(p => p.name === (S.me && S.me.name)) || r.people[0];
-      const moves = (mine ? mine.recent : []).filter(e => e.type !== 'game' && e.type !== 'import');
+      const moves = (mine ? mine.recent : []).filter(e => e.type === 'send' || e.type === 'receive' || e.type === 'gift');
       const el = document.getElementById('hist'); if (!el) return;
       el.innerHTML = moves.length ? moves.map(e => `<li style="background:${e.stars < 0 ? '#fef2f2' : '#f0fdf4'}">
         ${e.stars < 0 ? `📤 שלחת ${-e.stars} ⭐ ל${esc(e.other)}` : `📥 ${esc(e.other)} שלח/ה לך ${e.stars} ⭐${e.type === 'gift' ? ' (מתנה)' : ''}`}
@@ -2780,6 +2786,7 @@
               <div class="stat"><b>${p.days}</b>ימי משחק</div>
             </div>
             <div class="muted" style="margin:10px 0">שיחק לאחרונה: <b>${ago(p.last)}</b></div>
+            ${PLAN && (p.name || '').includes('לולי') ? '<a class="btn small plan-btn" href="#luliPlan">📋 התוכנית של לולי</a>' : ''}
             ${dailyStatusHtml(p)}
             ${Object.keys(p.areas).length ? `<table class="area-table">
               <tr><th>איזור</th><th>משחקים</th><th>השבוע</th><th>הצלחה</th></tr>
@@ -2793,6 +2800,8 @@
               <ul class="recent">${p.recent.map(e => `<li>
                 <span>${e.type === 'game' ? `${AREA_NAMES[e.area] ? AREA_NAMES[e.area].split(' ')[0] : ''} ${esc(gameTitle(e.game))} – ${e.right}/${e.total}`
                   : e.type === 'import' ? '⭐ כוכבים מלפני הקישור'
+                  : e.type === 'task' ? `📚 משימה: ${esc(String(e.note || '').replace(/^[^|]*\|\s*/, ''))}`
+                  : e.type === 'bonus' ? '🏆 בונוס אתגר יומי'
                   : e.stars < 0 ? `📤 נשלחו ל${esc(e.other)}` : `📥 התקבלו מ${esc(e.other)}${e.type === 'gift' ? ' (מתנה)' : ''}`}</span>
                 <span class="muted">${e.stars > 0 ? '+' : ''}${e.stars}⭐ · ${ago(e.time)}</span>
                 ${e.note && e.type === 'game' ? `<div class="muted small-note">${esc(e.note)}</div>` : ''}
@@ -3338,11 +3347,14 @@
     const n = items.filter(x => done.includes(x.key)).length;
     const all = n === items.length;
     const open = !(S.dailyFolded || {})[area];
+    const plan = area === 'luli' ? planToday() : null;
+    const planN = plan ? plan.ids.filter(id => (S.plan || {})[id]).length : 0;
     return `<details class="panel daily-banner ${all ? 'complete' : ''}" id="dailyBox" ${open ? 'open' : ''}>
       <summary class="daily-head">
         <span class="daily-title">🎯 האתגר היומי <small>${open ? '▲' : '▼'}</small></span>
-        <span class="daily-count">${n}/${items.length}</span>
+        <span>${plan ? `<span class="daily-count plan-count">📚 ${planN}/${plan.ids.length}</span> ` : ''}<span class="daily-count">${n}/${items.length}</span></span>
       </summary>
+      ${plan ? planBoxHtml(plan) : ''}
       <div class="progress small"><div style="width:${Math.round(n * 100 / items.length)}%"></div></div>
       ${all ? '<div class="daily-all">🏆 כל הכבוד! סיימת את כל המשחקים של היום</div>' : ''}
       <div class="daily-items">${items.map((x, k) => `<button class="daily-item ${done.includes(x.key) ? 'done' : ''}" data-daily="${k}">${done.includes(x.key) ? '✅' : '⬜'} ${esc(x.t)}</button>`).join('')}</div>
@@ -3354,6 +3366,7 @@
       S.dailyFolded = S.dailyFolded || {}; S.dailyFolded[area] = !box.open; save();
       const s = box.querySelector('.daily-title small'); if (s) s.textContent = box.open ? '▲' : '▼';
     });
+    if (area === 'luli') bindPlanBox();
     const items = dailyItems(area);
     $app.querySelectorAll('[data-daily]').forEach(b => b.onclick = () => {
       const x = items[+b.dataset.daily];
@@ -3393,6 +3406,127 @@
       const r = pendingRibbon; pendingRibbon = null;
       $app.firstElementChild.insertAdjacentHTML('afterbegin', `<div class="daily-ribbon">🎯 המשחק הזה היה חלק מהאתגר היומי – בוצע! (${r.n}/${r.total})</div>`);
     }
+  }
+
+  // ===== Luli's study plan (docs/luli-plan.js): tasks inside her daily challenge =====
+  const PLAN = window.LULI_PLAN || null;
+  const PLAN_ITEMS = PLAN ? [...PLAN.tasks.map(([id, t]) => ({ id, t, test: false })), ...PLAN.tests.map(([id, t]) => ({ id, t, test: true }))] : [];
+  const planItem = id => PLAN_ITEMS.find(x => x.id === id) || { id, t: id, test: false };
+  const isLuli = () => ((S.me && S.me.name) || S.name || '').includes('לולי');
+  function addDays(date, n) { const d = new Date(date + 'T12:00:00'); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  const shortDate = d => +d.slice(8) + '/' + +d.slice(5, 7);
+  // the plan day by day. Past days use the real marks (done: id -> date). Today and later days are a
+  // forecast that assumes every item shown gets done on its day. The draw of a day depends only on the
+  // date and on what was done before that day, so every device (and Dad's table) gets the same list.
+  function planSchedule(done) {
+    if (!PLAN) return [];
+    const now = today(), sim = Object.assign({}, done);
+    const before = (id, date) => !!sim[id] && sim[id] < date;
+    const tasks = PLAN.tasks.map(x => x[0]), tests = PLAN.tests.map(x => x[0]);
+    const total = PLAN.days + tests.length, out = [];
+    let prev = [];
+    for (let d = 0; d < 400; d++) {
+      const date = addDays(PLAN.start, d);
+      const remT = tasks.filter(id => !before(id, date)), remX = tests.filter(id => !before(id, date));
+      // after the last planned day, keep going only up to today and only while something is left
+      if (d >= total && (date > now || !(remT.length + remX.length))) break;
+      let ids;
+      if (d < PLAN.days) {
+        const n = Math.min(remT.length, Math.max(3, Math.ceil(remT.length / (PLAN.days - d))));
+        const rnd = seeded('luliPlan|' + date);
+        // tasks shown yesterday (and not done) wait for another day when possible
+        ids = remT.map(id => ({ id, r: rnd() + (prev.includes(id) ? 1 : 0) })).sort((a, b) => a.r - b.r).slice(0, n).map(o => o.id);
+      } else {
+        // test days: what is left from the practice days, plus the next test (after the end: everything left)
+        ids = [...remT, ...remX.slice(0, d >= total ? remX.length : 1)];
+      }
+      out.push({ day: d + 1, date, test: d >= PLAN.days, extra: d >= total, ids });
+      prev = ids;
+      if (date >= now) ids.forEach(id => { if (!sim[id]) sim[id] = date; });
+    }
+    return out;
+  }
+  const planToday = () => (isLuli() && PLAN ? planSchedule(S.plan || {}).find(x => x.date === today() && x.ids.length) : null) || null;
+  function planBoxHtml(day) {
+    const done = S.plan || {}, n = day.ids.filter(id => done[id]).length;
+    const total = PLAN.days + PLAN.tests.length;
+    return `<div class="plan-box ${n === day.ids.length ? 'complete' : ''}">
+      <div class="plan-head"><span>📚 ${day.test ? 'יום מבחן' : 'המשימות של היום'} <small>יום ${day.extra ? 'נוסף' : day.day + ' מתוך ' + total}</small></span><b>${n}/${day.ids.length}</b></div>
+      ${n === day.ids.length ? '<div class="daily-all">🌟 סיימת את כל המשימות של היום!</div>' : ''}
+      ${day.ids.map(id => { const x = planItem(id); return `<div class="plan-item ${done[id] ? 'done' : ''} ${x.test ? 'test' : ''}">
+        <span>${done[id] ? '✅' : x.test ? '📝' : '📘'} ${esc(x.t)}</span>
+        ${done[id] ? '<small>בוצע</small>' : `<button class="btn small plan-done" data-plan="${id}">✔ סיימתי</button>`}</div>`; }).join('')}
+      <a class="plan-link" href="#luliPlan">📋 כל התוכנית</a>
+    </div>`;
+  }
+  function bindPlanBox() {
+    $app.querySelectorAll('[data-plan]').forEach(b => b.onclick = () => {
+      if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = 'בטוח? לחצי שוב ✔'; b.classList.add('sure'); sfx('tap'); return; }
+      markPlan(b.dataset.plan);
+    });
+  }
+  function markPlan(id) {
+    S.plan = S.plan || {};
+    if (S.plan[id]) return;
+    const d = today(), x = planItem(id), n = x.test ? PLAN.starsTest : PLAN.starsTask;
+    S.plan[id] = d;
+    S.stars += n; updateStars();
+    if (ONLINE) {
+      S.outbox = S.outbox || [];
+      S.outbox.push({ id: uid(), type: 'task', time: Date.now(), area: 'luli', game: 'luliPlan', stars: n, note: `task:${id}@${d} | ${x.t}` });
+      later0(syncNow, 200);
+    }
+    save();
+    const day = planToday(), all = day && day.ids.every(k => S.plan[k]);
+    sfx(all ? 'badge' : 'good'); confetti(all ? 120 : 40);
+    toast(all ? `🏆 סיימת את כל המשימות של היום! +${n} כוכבים` : `✅ כל הכבוד! +${n} כוכבים`);
+    route();
+  }
+  // the table: Luli sees her own marks; parents load Luli's marks from the server
+  function luliPlan() {
+    if (!PLAN) { h('<section><div class="panel">אין תוכנית</div></section>'); return; }
+    if (isLuli() || !ONLINE) { planTable(S.plan || {}, 'לולי'); return; }
+    h(`<section><div class="panel center"><div class="eng-mascot">📋</div><h2>טוען את התוכנית של לולי...</h2></div></section>`);
+    api('progress', TOKEN).then(r => {
+      if (location.hash !== '#luliPlan') return;
+      const p = (r.people || []).find(x => (x.name || '').includes('לולי'));
+      if (!p) { h(`<section><div class="panel center"><h2>😕 אין גישה</h2><p>רק לולי וההורים יכולים לראות את התוכנית.</p></div></section>`); return; }
+      if (!p.tasks) { h(`<section><div class="panel center"><h2>צריך לעדכן את השרת</h2><p>כדי לראות כאן את הסימונים של לולי צריך לעדכן את Code.gs לגרסה 3.</p></div></section>`); return; }
+      planTable(p.tasks, p.name);
+    }).catch(e => h(`<section><div class="panel center"><h2>😕 לא הצלחתי לטעון</h2><p>${esc(e.message)}</p></div></section>`));
+  }
+  function planTable(done, name) {
+    const sched = planSchedule(done), now = today();
+    const doneT = PLAN.tasks.filter(x => done[x[0]]).length, doneX = PLAN.tests.filter(x => done[x[0]]).length;
+    const left = PLAN_ITEMS.filter(x => !done[x.id]);
+    const pctT = Math.round(doneT * 100 / PLAN.tasks.length);
+    h(`<section>
+      <div class="panel">
+        <h2>📋 התוכנית של ${esc(name)}</h2>
+        <p class="muted">${PLAN.days} ימי תרגול מ-${shortDate(PLAN.start)} ועוד ${PLAN.tests.length} ימי מבחן. משימה שלא סומנה חוזרת להגרלה ביום אחר.</p>
+        <div class="stats">
+          <div class="stat"><b>${doneT}/${PLAN.tasks.length}</b>משימות</div>
+          <div class="stat"><b>${doneX}/${PLAN.tests.length}</b>מבחנים</div>
+          <div class="stat"><b>${left.length}</b>נשארו</div>
+        </div>
+        <div class="progress"><div style="width:${pctT}%"></div></div>
+        <p class="plan-legend">✅ בוצע · ↪️ בוצע ביום אחר · ❌ לא בוצע (חוזר להגרלה) · ⬜ היום · 🔹 תחזית (יכולה להשתנות)</p>
+      </div>
+      <div class="panel plan-table-wrap"><table class="plan-table">
+        <tr><th>יום</th><th>תאריך</th><th>משימות</th><th>בוצע</th></tr>
+        ${sched.map(d => {
+          const when = d.date < now ? 'past' : d.date === now ? 'now' : 'future';
+          const cells = d.ids.map(id => {
+            const x = planItem(id), dd = done[id];
+            const mark = dd === d.date ? '✅' : dd && dd > d.date ? '↪️' : dd ? '✅' : when === 'past' ? '❌' : when === 'now' ? '⬜' : '🔹';
+            return `<div class="plan-cell ${x.test ? 'test' : ''}">${mark} ${esc(x.t)}${dd && dd !== d.date ? ` <small>(${shortDate(dd)})</small>` : ''}</div>`;
+          }).join('');
+          const n = d.ids.filter(id => done[id] === d.date).length;
+          return `<tr class="${when} ${d.test ? 'test-day' : ''}"><td>${d.extra ? '+' : d.day}${d.test ? ' 📝' : ''}</td><td>${shortDate(d.date)}${when === 'now' ? '<br><b>היום</b>' : ''}</td><td>${cells}</td><td>${when === 'future' ? '' : n + '/' + d.ids.length}</td></tr>`;
+        }).join('')}
+      </table></div>
+      ${left.length ? `<div class="panel"><h3>עוד לא בוצעו (${left.length})</h3><ul class="plan-left">${left.map(x => `<li>${x.test ? '📝' : '📘'} ${esc(x.t)}</li>`).join('')}</ul></div>` : '<div class="panel center"><h2>🏆 כל התוכנית בוצעה!</h2></div>'}
+    </section>`);
   }
 
   // ===== Achievements =====
@@ -3469,7 +3603,7 @@
   }
 
   // test hook
-  window.WordGames = { WORDS, state: () => S, tooClose, dailyItems: a => dailyItems(a).map(x => x.key) };
+  window.WordGames = { WORDS, state: () => S, tooClose, dailyItems: a => dailyItems(a).map(x => x.key), planSchedule };
 
   document.getElementById('starsPill').onclick = () => { sfx('tap'); location.hash = '#stars'; };
   updateStars();

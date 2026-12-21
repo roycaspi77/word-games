@@ -64,6 +64,14 @@ Every day, each player gets 10 games per area (Duvduv's area has 11 variants to 
 - **Finishing:** a game counts when it's finished with the same settings, however it was opened. The result screen then shows a "🎯 בוצע" ribbon. Finishing all of them gives +10 bonus stars and badges.
 - **With the backend:** each completed game is sent with `daily:<key>` in its note. The 📊 progress screen shows every player's daily status, and a new device takes today's completed games from the server.
 
+### Luli's study plan
+`docs/luli-plan.js` holds a list of tasks from Dad (`tasks`, 13 practice days from `start`) and simulation tests (`tests`, one a day on the 3 days after). Only the player named לולי sees it.
+- **Daily draw:** each practice day shows 3-4 tasks inside Luli's daily-challenge banner, in a purple block (tests in pink). The number is "what's left ÷ days left", at least 3, so it grows only if she falls behind. The draw depends only on the date and on what was done before that day, so every device and Dad's table show the same list.
+- **Marking:** "✔ סיימתי" needs two taps. A task gives 5 stars, a test 20. A task that wasn't marked goes back into the draw on another day (not the next day, when possible). Leftover tasks also show on the test days, and after the last day everything left keeps showing until it's done.
+- **Table:** "📋 כל התוכנית" in the banner, or the "📋 התוכנית של לולי" button on Luli's card on the 📊 screen, opens `#luliPlan`: every day with its tasks (✅ done, ↪️ done on another day, ❌ not done, ⬜ today, 🔹 forecast).
+- **Server:** marks are sent as type `task` rows with `task:<id>@<date>` in the note. `progress()` returns them as `tasks` (needs Code.gs version 3), so Dad's table and Luli's other devices see them.
+- Never change or reuse a task id after the plan starts. To run a new plan, change `start`, the lists and the ids.
+
 ## Progress and stars (optional backend)
 With the backend, each person opens a personal link (`…/word-games/?u=<token>`).
 - **Progress:** every finished game is sent as one row (who, area, game, score, stars). Parents see everyone on the 📊 screen; a kid sees only their own.
