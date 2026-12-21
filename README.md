@@ -28,6 +28,7 @@ The home screen has three areas plus achievements:
   - *חרוזים*: which picture rhymes with the word? It uses 12 rhyme groups (`KIDS_RHYMES`), and the wrong options never rhyme.
   - *מי אני?*: read a short riddle with niqqud ("אֲנִי שׂוֹחֶה בַּיָּם") and pick the picture. There are 18 riddles (`KIDS_RIDDLES`); riddles that could fit each other (sky, water, sweets) are never offered together.
   - *מילים באנגלית*: first English words in 4 categories (colors, family, animals, fruit and vegetables). Learning cards with sound and a Hebrew-letter pronunciation, then a "listen and choose the picture" game.
+  - *חשבון*: 10 exercises, pick the answer out of 4. Two kinds: addition and subtraction up to 50 (never negative), and multiplication and division (`:`) where every number is at most 20. For × and : a hint button shows the cherries in groups.
   - It reads words and letter names aloud when the device has a Hebrew voice.
 - **🍝 האיזור של נושנוש**: English for 8th grade, with its data in `docs/english-data.js`:
   - *אוצר מילים*: English → Hebrew or Hebrew → English, 3 options, using the 29 vocabulary words.
@@ -56,7 +57,7 @@ The home screen has three areas plus achievements:
 Progress is saved on each device (localStorage).
 
 ## Daily challenge
-Every day, each player gets 10 games per area (Duvduv's area has 9, all of its game variants). A "game" is one variant, such as "דקדוק – Modals" or "אוצר מילים – השלמת משפטים (5 יח"ל)".
+Every day, each player gets 10 games per area (Duvduv's area has 11 variants to pick from). A "game" is one variant, such as "דקדוק – Modals" or "אוצר מילים – השלמת משפטים (5 יח"ל)".
 - **Choosing the games:** the picks come from a seed of the date, the player and the area, so a player sees the same 10 on every device. The catalogs are in `dailyCatalog()` in `docs/app.js`.
 - **Banner:** "🎯 האתגר היומי" sits at the top of each area's screen. It lists the games and opens each one already set up, and it folds away with a tap.
 - **Gold frames:** the area's game tiles (with a 🎯 n/m count), the mode and topic chips and the reading or listening rows that belong to today's challenge are framed. They turn green ✅ when done.

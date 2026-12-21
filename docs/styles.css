@@ -290,6 +290,12 @@ body.duv { background: linear-gradient(160deg, #fecdd3 0%, #fbcfe8 45%, #fde68a 
 .duv-letter { width: 92px; height: 92px; font-family: var(--font-niqqud); font-size: 54px; font-weight: 700; color: #1e1b4b; }
 .duv-letter.tile { width: 72px; height: 80px; font-size: 44px; }
 .duv-pic-btn { width: 112px; height: 112px; font-size: 70px; }
+.duv-pic-btn.math-opt { font-family: var(--font-title); font-size: 46px; font-weight: 800; color: #1e1b4b; }
+.math-q { font-family: var(--font-title); font-size: clamp(40px, 12vw, 64px); font-weight: 800; color: #1e1b4b; margin: 6px 0 10px; letter-spacing: 2px; direction: ltr; unicode-bidi: isolate; }
+.math-ans { color: #db2777; }
+.math-help { margin: 8px auto; max-width: 520px; font-size: 18px; color: #9f1239; }
+.math-dots { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 6px; }
+.math-group { background: #fff1f2; border: 2px dashed #fda4af; border-radius: 12px; padding: 4px 6px; font-size: 22px; line-height: 1.3; max-width: 180px; word-break: break-all; }
 .duv-letter:active, .duv-pic-btn:active { transform: translateY(4px); }
 .duv-letter.right, .duv-pic-btn.right { background: #bbf7d0; animation: pop2 .35s; }
 .duv-letter.wrong, .duv-pic-btn.wrong { background: #fecaca; animation: wobble .35s; }

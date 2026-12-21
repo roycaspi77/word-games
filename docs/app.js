@@ -424,7 +424,7 @@
   ];
 
   // ---------- screens ----------
-  const SCREENS = { home, stars, progress, hebrew, leEnglish, leVocab, leGrammar, lePast, leBuild, leReading, memory, trivia, wordsearch, flash, words, badges, settings, duvduv, duvFirst, duvRead, duvBuild, duvMissing, duvWrite, duvSound, duvRhyme, duvSentence, duvSearch, duvEnglish, english, engVocab, engSpell, engTense, engSignal, engRules, engGrammar8, engForms, engJoin, engReading, tenth, tenVocab, tenGrammar, tenReading, tenWriting, tenListening };
+  const SCREENS = { home, stars, progress, hebrew, leEnglish, leVocab, leGrammar, lePast, leBuild, leReading, memory, trivia, wordsearch, flash, words, badges, settings, duvduv, duvFirst, duvRead, duvBuild, duvMissing, duvWrite, duvSound, duvRhyme, duvSentence, duvSearch, duvEnglish, duvMath, english, engVocab, engSpell, engTense, engSignal, engRules, engGrammar8, engForms, engJoin, engReading, tenth, tenVocab, tenGrammar, tenReading, tenWriting, tenListening };
   let backTo = '#home';
   function route() {
     const name = (location.hash || '#home').slice(1).split('?')[0];
@@ -1046,6 +1046,7 @@
     { id: 'duvSentence', emoji: '🧩', title: 'מי אני?',           sub: 'קוראים משפט ומוצאים תמונה',     tile: 'tile-teal' },
     { id: 'duvSound',    emoji: '🔉', title: 'הצליל הראשון',      sub: 'אות וניקוד – באיזה צליל מתחילה?', tile: 'tile-green' },
     { id: 'duvEnglish',  emoji: '🗣️', title: 'מילים באנגלית',     sub: 'צבעים, משפחה, חיות, פירות וירקות', tile: 'tile-indigo' },
+    { id: 'duvMath',     emoji: '🔢', title: 'חשבון',             sub: 'חיבור, חיסור, כפל וחילוק',      tile: 'tile-orange' },
   ];
   const DUV_PRAISE = ['כל הכבוד! 🍒', 'נכון! 👏', 'יופי! 🌟', 'מעולה! 🎉', 'אלוף! 🏆'];
   const voiceOn = () => !!heVoice();
@@ -1057,7 +1058,7 @@
         <div class="duv-mascot">🍒</div>
         <div>
           <h1>היי${kidName}! אני דובדוב</h1>
-          <div>בואו נשחק ונלמד עברית ביחד!</div>
+          <div>בואו נשחק ונלמד ביחד!</div>
         </div>
       </div>
       ${dailyBanner('duv')}
@@ -1484,6 +1485,77 @@
         document.getElementById('fb').innerHTML = `${ok ? pick(DUV_PRAISE) + ' ' : ''}אֲנִי <span class="duv-word-small">${r.w}</span>`;
         say(r.w, true);
         later(() => { i++; i < qs.length ? show() : duvResult(results.filter(Boolean).length, qs.length, duvSentence); }, ok ? 1800 : 3000);
+      });
+    }
+    show();
+  }
+
+  // 11. math: + and − up to 50, × and : with numbers up to 20 (answers are whole numbers, never negative)
+  const DUV_MATH = { addsub: '➕➖ חיבור וחיסור (עד 50)', muldiv: '✖️➗ כפל וחילוק (עד 20)' };
+  let duvMathKind = 'addsub';
+  const rnd = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+  function mathQuestion(kind) {
+    if (kind === 'addsub') {
+      if (Math.random() < 0.5) { const a = rnd(1, 45), b = rnd(1, 50 - a); return { a, b, op: '+', ans: a + b }; }
+      const a = rnd(5, 50), b = rnd(1, a); return { a, b, op: '-', ans: a - b };
+    }
+    // × and : – every number in the question and answer is at most 20; ×1 and :1 are rare
+    const pairs = [];
+    for (let x = 1; x <= 10; x++) for (let y = 1; y <= 10; y++) if (x * y <= 20 && x * y > 1 && (x > 1 && y > 1 || Math.random() < 0.06)) pairs.push([x, y]);
+    const [x, y] = pick(pairs);
+    return Math.random() < 0.5 ? { a: x, b: y, op: '×', ans: x * y } : { a: x * y, b: x, op: ':', ans: y };
+  }
+  function mathOptions(q) {
+    const near = q.op === '+' || q.op === '-' ? [1, 2, 10, 3, 5] : [1, 2, 3, 4];
+    const out = new Set([q.ans]);
+    if (q.op === '×') out.add(q.a + q.b); // a common mix-up: adding instead of multiplying
+    for (const d of shuffle(near.flatMap(n => [n, -n]))) { if (out.size >= 4) break; const v = q.ans + d; if (v >= 0 && v <= (q.op === '+' || q.op === '-' ? 50 : 20)) out.add(v); }
+    while (out.size < 4) out.add(rnd(0, 20));
+    return shuffle([...out].slice(0, 4));
+  }
+  function duvMath() {
+    h(`<section>
+      <div class="panel center">
+        <h2>🔢 חשבון</h2>
+        <div class="chips" style="justify-content:center">${Object.entries(DUV_MATH).map(([k, l]) => `<button class="chip ${duvMathKind === k ? 'on' : ''}" data-k="${k}">${l}</button>`).join('')}</div>
+        <p class="muted">10 תרגילים. בוחרים את התשובה הנכונה!</p>
+        <button class="btn cherry" id="go">🚀 מתחילים</button>
+      </div>
+    </section>`);
+    $app.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { duvMathKind = b.dataset.k; sfx('tap'); duvMath(); });
+    document.getElementById('go').onclick = duvMathPlay;
+  }
+  function duvMathPlay() {
+    const qs = [], seen = new Set();
+    while (qs.length < 10) { const q = mathQuestion(duvMathKind), k = q.a + q.op + q.b; if (!seen.has(k)) { seen.add(k); qs.push(q); } }
+    const results = [];
+    let i = 0;
+    function show() {
+      const q = qs[i], opts = mathOptions(q);
+      const help = q.op === '×' ? `${q.a === 1 ? 'קבוצה אחת' : q.a + ' קבוצות'} של ${q.b}` : q.op === ':' ? `מחלקים ${q.a} ל-${q.b} קבוצות שוות` : '';
+      const dots = q.op === '×' ? Array.from({ length: q.a }, () => `<span class="math-group">${'🍒'.repeat(q.b)}</span>`).join('')
+        : q.op === ':' ? `<span class="math-group">${'🍒'.repeat(q.a)}</span>` : '';
+      h(`<section><div class="panel center duv-card">
+        ${duvDots(results, i, qs.length)}
+        <div class="duv-ask">כמה זה?</div>
+        <div class="math-q" dir="ltr">${q.a} ${q.op === '-' ? '−' : q.op} ${q.b} = <span class="math-ans" id="ans">?</span></div>
+        ${help ? `<button class="btn ghost small" id="helpB">💡 עזרה</button><div class="math-help" id="help" hidden><div>${help}</div><div class="math-dots">${dots}</div></div>` : ''}
+        <div class="duv-opts">${opts.map((o, k) => `<button class="duv-pic-btn math-opt" data-k="${k}">${o}</button>`).join('')}</div>
+        <div class="feedback" id="fb"></div>
+      </div></section>`);
+      const hb = document.getElementById('helpB');
+      if (hb) hb.onclick = () => { document.getElementById('help').hidden = false; hb.remove(); sfx('tap'); };
+      const btns = [...$app.querySelectorAll('.math-opt')];
+      btns.forEach(b => b.onclick = () => {
+        btns.forEach(y => y.disabled = true);
+        const ok = opts[+b.dataset.k] === q.ans;
+        results.push(ok);
+        b.classList.add(ok ? 'right' : 'wrong');
+        if (!ok) btns[opts.indexOf(q.ans)].classList.add('right');
+        document.getElementById('ans').textContent = q.ans;
+        sfx(ok ? 'good' : 'bad');
+        document.getElementById('fb').innerHTML = ok ? pick(DUV_PRAISE) : `התשובה היא <b>${q.ans}</b>`;
+        later(() => { i++; i < qs.length ? show() : duvResult(results.filter(Boolean).length, qs.length, duvMathPlay); }, ok ? 1300 : 2600);
       });
     }
     show();
@@ -3168,6 +3240,7 @@
     if (area === 'duv') return [
       it('duvSearch', 'תפזורת', 'duvSearch'), it('duvMissing', 'האות החסרה', 'duvMissing'), it('duvWrite', 'כותבים מילה', 'duvWrite'),
       it('duvSentence', 'מי אני?', 'duvSentence'), it('duvSound', 'הצליל הראשון', 'duvSound'),
+      ...Object.entries(DUV_MATH).map(([k, l]) => it('duvMath:' + k, 'חשבון – ' + l.replace(/^\S+\s/, ''), 'duvMath', () => { duvMathKind = k; }, [`[data-k="${k}"]`])),
       ...Object.entries(KIDS_EN).map(([k, c]) => it('duvEnglish:' + k, 'אנגלית – ' + c.title.replace(/^\S+\s/, ''), 'duvEnglish', () => { duvEnCat = k; }, [`[data-c="${k}"]`])),
     ];
     if (area === 'eng') return [
@@ -3206,6 +3279,7 @@
       case 'lePast': return 'lePast:' + lePastKind;
       case 'leReading': return 'leReading:' + p;
       case 'duvEnglish': return 'duvEnglish:' + duvEnCat;
+      case 'duvMath': return 'duvMath:' + duvMathKind;
       case 'engVocab': return `engVocab:${enVocabMode}:${enList}`;
       case 'engSpell': return 'engSpell:' + enList;
       case 'engTense': return 'engTense:' + enTenseMode;
