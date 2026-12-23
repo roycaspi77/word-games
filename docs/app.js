@@ -3437,9 +3437,13 @@
         const fixed = remT.filter(id => pinned[id] === date);
         // tasks with a later fixed day are not drawn before it
         const pool = remT.filter(id => !fixed.includes(id) && !(pinned[id] && pinned[id] > date));
-        const rnd = seeded('luliPlan|' + date);
+        // from Dec 24 every task has its own random number for the day, so marking one task ahead of time
+        // moves the other days as little as possible (earlier days keep the draw Luli already saw)
+        const dayRnd = seeded('luliPlan|' + date);
+        const own = id => { const r = seeded('luliPlan|' + date + '|' + id); for (let k = 0; k < 8; k++) r(); return r(); };
+        const rnd = id => date < '2026-12-24' ? dayRnd() : own(id);
         // tasks shown yesterday (and not done) wait for another day when possible
-        ids = [...fixed, ...pool.map(id => ({ id, r: rnd() + (prev.includes(id) ? 1 : 0) })).sort((a, b) => a.r - b.r).slice(0, Math.max(0, n - fixed.length)).map(o => o.id)];
+        ids = [...fixed, ...pool.map(id => ({ id, r: rnd(id) + (prev.includes(id) ? 1 : 0) })).sort((a, b) => a.r - b.r).slice(0, Math.max(0, n - fixed.length)).map(o => o.id)];
       } else {
         // test days: what is left from the practice days, plus the next test (after the end: everything left)
         ids = [...remT, ...remX.slice(0, d >= total ? remX.length : 1)];
@@ -3460,7 +3464,7 @@
       ${day.ids.map(id => { const x = planItem(id); return `<div class="plan-item ${done[id] ? 'done' : ''} ${x.test ? 'test' : ''}">
         <span>${done[id] ? '✅' : x.test ? '📝' : '📘'} ${esc(x.t)}</span>
         ${done[id] ? '<small>בוצע</small>' : `<button class="btn small plan-done" data-plan="${id}">✔ סיימתי</button>`}</div>`; }).join('')}
-      <a class="plan-link" href="#luliPlan">📋 כל התוכנית</a>
+      <a class="plan-link" href="#luliPlan">📋 כל התוכנית – אפשר לסמן גם משימות מימים אחרים</a>
     </div>`;
   }
   function bindPlanBox() {
@@ -3481,10 +3485,12 @@
       later0(syncNow, 200);
     }
     save();
-    const day = planToday(), all = day && day.ids.every(k => S.plan[k]);
+    const day = planToday(), all = day && day.ids.includes(id) && day.ids.every(k => S.plan[k]);
     sfx(all ? 'badge' : 'good'); confetti(all ? 120 : 40);
     toast(all ? `🏆 סיימת את כל המשימות של היום! +${n} כוכבים` : `✅ כל הכבוד! +${n} כוכבים`);
+    const y = scrollY;
     route();
+    if (location.hash === '#luliPlan') scrollTo(0, y); // stay at the same place in the table
   }
   // the table: Luli sees her own marks; parents load Luli's marks from the server
   function luliPlan() {
@@ -3502,6 +3508,7 @@
   function planTable(done, name) {
     const sched = planSchedule(done), now = today();
     const doneT = PLAN.tasks.filter(x => done[x[0]]).length, doneX = PLAN.tests.filter(x => done[x[0]]).length;
+    const canMark = isLuli(); // Luli can mark any open task here: missed on a past day, today's, or of a later day
     const left = PLAN_ITEMS.filter(x => !done[x.id]);
     const pctT = Math.round(doneT * 100 / PLAN.tasks.length);
     h(`<section>
@@ -3514,23 +3521,26 @@
           <div class="stat"><b>${left.length}</b>נשארו</div>
         </div>
         <div class="progress"><div style="width:${pctT}%"></div></div>
-        <p class="plan-legend">✅ בוצע · ↪️ בוצע ביום אחר · ❌ לא בוצע (חוזר להגרלה) · ⬜ היום · 🔹 תחזית (יכולה להשתנות)</p>
+        <p class="plan-legend">✅ בוצע · ↪️ בוצע ביום אחר · ❌ לא בוצע (חוזר להגרלה) · ⬜ היום · ⏩ בוצע מראש / בנוסף · 🔹 תחזית (יכולה להשתנות)</p>
+        ${canMark && left.length ? '<p class="plan-tip">💡 אפשר לסמן כאן גם משימות שפספסת וגם משימות של הימים הבאים!</p>' : ''}
       </div>
       <div class="panel plan-table-wrap"><table class="plan-table">
         <tr><th>יום</th><th>תאריך</th><th>משימות</th><th>בוצע</th></tr>
         ${sched.map(d => {
           const when = d.date < now ? 'past' : d.date === now ? 'now' : 'future';
+          const extra = PLAN_ITEMS.filter(x => done[x.id] === d.date && !d.ids.includes(x.id)); // done this day, but not from its list
           const cells = d.ids.map(id => {
             const x = planItem(id), dd = done[id];
             const mark = dd === d.date ? '✅' : dd && dd > d.date ? '↪️' : dd ? '✅' : when === 'past' ? '❌' : when === 'now' ? '⬜' : '🔹';
-            return `<div class="plan-cell ${x.test ? 'test' : ''}">${mark} ${esc(x.t)}${dd && dd !== d.date ? ` <small>(${shortDate(dd)})</small>` : ''}</div>`;
-          }).join('');
+            return `<div class="plan-cell ${x.test ? 'test' : ''}"><span>${mark} ${esc(x.t)}${dd && dd !== d.date ? ` <small>(${shortDate(dd)})</small>` : ''}</span>${canMark && !dd ? `<button class="btn small plan-done" data-plan="${id}">✔ סיימתי</button>` : ''}</div>`;
+          }).join('') + extra.map(x => `<div class="plan-cell ${x.test ? 'test' : ''}"><span>⏩ ${esc(x.t)}</span></div>`).join('');
           const n = d.ids.filter(id => done[id] === d.date).length;
-          return `<tr class="${when} ${d.test ? 'test-day' : ''}"><td>${d.extra ? '+' : d.day}${d.test ? ' 📝' : ''}</td><td>${shortDate(d.date)}${when === 'now' ? '<br><b>היום</b>' : ''}</td><td>${cells}</td><td>${when === 'future' ? '' : n + '/' + d.ids.length}</td></tr>`;
+          return `<tr class="${when} ${d.test ? 'test-day' : ''}"><td>${d.extra ? '+' : d.day}${d.test ? ' 📝' : ''}</td><td>${shortDate(d.date)}${when === 'now' ? '<br> <b>היום</b>' : ''}</td><td>${cells || '🎉 יום חופשי'}</td><td>${when === 'future' ? '' : n + '/' + d.ids.length + (extra.length ? ' +' + extra.length : '')}</td></tr>`;
         }).join('')}
       </table></div>
       ${left.length ? `<div class="panel"><h3>עוד לא בוצעו (${left.length})</h3><ul class="plan-left">${left.map(x => `<li>${x.test ? '📝' : '📘'} ${esc(x.t)}</li>`).join('')}</ul></div>` : '<div class="panel center"><h2>🏆 כל התוכנית בוצעה!</h2></div>'}
     </section>`);
+    if (canMark) bindPlanBox();
   }
 
   // ===== Achievements =====

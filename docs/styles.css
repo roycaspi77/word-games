@@ -515,7 +515,21 @@ body.ten { background: linear-gradient(160deg, #fed7aa 0%, #fde68a 45%, #fecaca 
 .plan-table tr.now td { background: #fef3c7; }
 .plan-table tr.future td { color: #6b7280; }
 .plan-table tr.test-day td:first-child { color: #db2777; font-weight: 800; }
-.plan-cell { padding: 2px 0; }
+.plan-cell { padding: 3px 0; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.plan-cell .plan-done { font-size: 13px; padding: 5px 10px; }
+@media (max-width: 640px) {
+  /* phones: each day is a card – day, date and count on top, the tasks below in full width */
+  .plan-table, .plan-table tbody { display: block; }
+  .plan-table tr:first-child { display: none; }
+  .plan-table tr { display: grid; grid-template-columns: auto auto 1fr; border: 2px solid #ddd6fe; border-radius: 14px; margin-bottom: 10px; overflow: hidden; }
+  .plan-table td { border-top: 0; font-weight: 700; }
+  .plan-table td br { display: none; }
+  .plan-table td:first-child::before { content: 'יום '; }
+  .plan-table td:last-child { text-align: end; }
+  .plan-table td:nth-child(3) { grid-column: 1 / -1; order: 9; font-weight: 500; }
+  .plan-cell { padding: 6px 0; }
+}
+.plan-tip { font-weight: 700; color: #6d28d9; margin: 6px 0 0; }
 .plan-cell.test { font-weight: 700; color: #be185d; }
 .plan-cell small { color: #6b7280; }
 .plan-left { columns: 2 260px; padding-inline-start: 18px; }
