@@ -374,6 +374,10 @@
     { id: 'lePerfect', e: '🌟', t: 'A+',                 d: 'סבב מושלם באנגלית של לולי',      v: () => st().lePerfect || 0, goal: 1 },
     { id: 'leBuild20', e: '🔀', t: 'בונה משפטים',        d: 'בנית 20 משפטים באנגלית',         v: () => st().leBuilt || 0, goal: 20 },
     { id: 'leRead',   e: '📖', t: 'Bookworm',            d: 'פתרת את כל קטעי הקריאה של לולי', v: () => Object.keys(S.leRead || {}).length, goal: (window.LE_READING || []).length },
+    // Luli's math
+    { id: 'luMath1',  e: '🧮', t: 'ראש מתמטי',           d: 'סיימת משחק חשבון של לולי',       v: () => st().luMathGames || 0, goal: 1 },
+    { id: 'luMath50', e: '⚖️', t: 'פותרת המשוואות',      d: '50 תשובות נכונות בחשבון של לולי', v: () => st().luMathRight || 0, goal: 50 },
+    { id: 'luMathPerfect', e: '🏅', t: 'דיוק מוחלט',     d: '10 מתוך 10 בחשבון של לולי',      v: () => st().luMathPerfect || 0, goal: 1 },
     // Duvduv's area
     { id: 'duv1',     e: '🍒', t: 'חבר של דובדוב',      d: 'שיחקת באיזור של דובדוב',        v: () => st().duvGames, goal: 1 },
     { id: 'duvPerfect', e: '🌟', t: 'כוכב כיתה א\'',     d: 'הכול נכון במשחק של דובדוב',     v: () => st().duvPerfect, goal: 1 },
@@ -430,7 +434,7 @@
   ];
 
   // ---------- screens ----------
-  const SCREENS = { home, stars, progress, luliPlan, hebrew, leEnglish, leVocab, leGrammar, lePast, leBuild, leReading, memory, trivia, wordsearch, flash, words, badges, settings, duvduv, duvFirst, duvRead, duvBuild, duvMissing, duvWrite, duvSound, duvRhyme, duvSentence, duvSearch, duvEnglish, duvMath, english, engVocab, engSpell, engTense, engSignal, engRules, engGrammar8, engForms, engJoin, engReading, tenth, tenVocab, tenGrammar, tenReading, tenWriting, tenListening };
+  const SCREENS = { home, stars, progress, luliPlan, luFrac, luDec, luNeg, luEq, hebrew, leEnglish, leVocab, leGrammar, lePast, leBuild, leReading, memory, trivia, wordsearch, flash, words, badges, settings, duvduv, duvFirst, duvRead, duvBuild, duvMissing, duvWrite, duvSound, duvRhyme, duvSentence, duvSearch, duvEnglish, duvMath, english, engVocab, engSpell, engTense, engSignal, engRules, engGrammar8, engForms, engJoin, engReading, tenth, tenVocab, tenGrammar, tenReading, tenWriting, tenListening };
   let backTo = '#home';
   function route() {
     const name = (location.hash || '#home').slice(1).split('?')[0];
@@ -486,7 +490,9 @@
 
   // ===== Luli's area (האיזור של לולי): the vocabulary games for 6th grade =====
   const LULI_ICON = '🍭';
-  const LULI_SCREENS = ['hebrew', 'memory', 'trivia', 'wordsearch', 'flash', 'words', 'luliPlan'];
+  const LULI_MATH = window.LULI_MATH || {};
+  const LU_GAMES = Object.entries(LULI_MATH).map(([id, g]) => ({ id, emoji: g.emoji, title: g.title, sub: g.sub, tile: g.tile }));
+  const LULI_SCREENS = ['hebrew', 'memory', 'trivia', 'wordsearch', 'flash', 'words', 'luliPlan', 'luFrac', 'luDec', 'luNeg', 'luEq'];
   function hebrew() {
     const w = WORDS[Math.abs(hash(today())) % WORDS.length];
     const mc = masteredCount(), pct = Math.round(mc * 100 / WORDS.length);
@@ -501,7 +507,7 @@
       </div>
       ${dailyBanner('luli')}
       <div class="game-grid">
-        ${GAMES.map(g => `<button class="game-tile ${g.tile}" data-go="${g.id}"><span class="emoji">${g.emoji}</span><span class="title">${g.title}</span><span class="sub">${g.sub}</span></button>`).join('')}
+        ${[...GAMES, ...LU_GAMES].map(g => `<button class="game-tile ${g.tile}" data-go="${g.id}"><span class="emoji">${g.emoji}</span><span class="title">${g.title}</span><span class="sub">${g.sub}</span></button>`).join('')}
         <button class="game-tile tile-indigo" data-go="leEnglish"><span class="emoji">🗣️</span><span class="title">אנגלית</span><span class="sub">משחקים באנגלית לכיתה ו'</span></button>
         <button class="game-tile tile-teal" data-go="words"><span class="emoji">📖</span><span class="title">המילון שלי</span><span class="sub">חיפוש, מועדפים ומילים קשות</span></button>
       </div>
@@ -2674,7 +2680,7 @@
   const AREA_NAMES = { luli: '🍭 לולי', duv: '🍒 דובדוב', eng: '🍝 נושנוש', ten: '🏀 יובלולו' };
   function gameTitle(game) {
     const name = String(game || '').split('?')[0];
-    const all = [...GAMES, ...DUV_GAMES, ...EN_GAMES, ...TEN_GAMES, ...LE_GAMES, { id: 'leEnglish', title: 'אנגלית' }];
+    const all = [...GAMES, ...DUV_GAMES, ...EN_GAMES, ...TEN_GAMES, ...LE_GAMES, ...LU_GAMES, { id: 'leEnglish', title: 'אנגלית' }];
     const g = all.find(x => x.id === name);
     return g ? g.title.replace(/<[^>]*>/g, '') : ({ import: 'כוכבים מלפני הקישור' })[name] || name;
   }
@@ -3226,6 +3232,98 @@
     $app.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { sfx('tap'); location.hash = '#leReading?p=' + b.dataset.p; });
   }
 
+  // ===== Luli's math games: fractions, decimals, negative numbers, equations (docs/luli-math.js) =====
+  const luKind = {}; // game id -> chosen kind ('mix' by default)
+  const luKindOf = id => luKind[id] || 'mix';
+  function luFrac() { luSetup('luFrac'); }
+  function luDec() { luSetup('luDec'); }
+  function luNeg() { luSetup('luNeg'); }
+  function luEq() { luSetup('luEq'); }
+  function luSetup(id) {
+    const G = LULI_MATH[id], on = luKindOf(id);
+    h(`<section class="panel">
+      <h2>${G.emoji} ${G.title}</h2>
+      <p>10 תרגילים, 4 תשובות לכל תרגיל. נתקעת? יש <b>💡 רמזים</b>, ואחרי כל תשובה רואים את הדרך המלאה. כדאי להצטייד בדף ועיפרון ✏️</p>
+      <div class="chips">
+        <button class="chip ${on === 'mix' ? 'on' : ''}" data-t="mix">🎲 מעורבב</button>
+        ${Object.entries(G.kinds).map(([k, x]) => `<button class="chip ${on === k ? 'on' : ''}" data-t="${k}">${x.label}</button>`).join('')}
+      </div>
+      <button class="btn" id="go">יאללה, מתחילים! 🚀</button>
+    </section>`);
+    $app.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { luKind[id] = b.dataset.t; sfx('tap'); luSetup(id); });
+    document.getElementById('go').onclick = () => luPlay(id);
+  }
+  function luPlay(id) {
+    const G = LULI_MATH[id], kinds = Object.keys(G.kinds), on = luKindOf(id);
+    const qs = [], seen = new Set();
+    while (qs.length < 10) {
+      const q = G.kinds[on === 'mix' ? kinds[qs.length % kinds.length] : on].make();
+      if (!seen.has(q.sig)) { seen.add(q.sig); qs.push(q); }
+    }
+    const round = on === 'mix' ? shuffle(qs) : qs, results = [], review = [];
+    let i = 0, hinted = 0;
+    function show() {
+      const q = round[i];
+      let used = 0;
+      h(`<section><div class="panel q-card math-card">
+        ${duvDots(results, i, round.length)}
+        <div class="q-ask">${G.ask}</div>
+        <div class="lu-q" dir="ltr">${q.q}${id === 'luEq' ? '' : ' = <span class="math-ans">?</span>'}</div>
+        <button class="btn ghost small" id="hintB">💡 רמז</button>
+        <div class="lu-hints" id="hints"></div>
+        <div class="lu-opts">${q.opts.map((o, k) => `<button class="answer lu-opt" data-k="${k}">${o.h}</button>`).join('')}</div>
+        <div class="feedback" id="fb"></div>
+        <div class="why" id="why" hidden></div>
+        <button class="btn" id="next" hidden>הבא ⬅️</button>
+      </div></section>`);
+      const hintB = document.getElementById('hintB');
+      hintB.onclick = () => {
+        sfx('tap');
+        document.getElementById('hints').insertAdjacentHTML('beforeend', `<div class="lu-hint">💡 ${q.hints[used]}</div>`);
+        used++;
+        if (used < q.hints.length) hintB.textContent = '💡 עוד רמז'; else hintB.remove();
+      };
+      const btns = [...$app.querySelectorAll('.lu-opt')];
+      btns.forEach(b => b.onclick = () => {
+        btns.forEach(x => x.disabled = true); hintB.remove();
+        const ok = q.opts[+b.dataset.k].k === q.a;
+        results.push(ok); if (used) hinted++;
+        if (!ok) review.push(q);
+        b.classList.add(ok ? 'right' : 'wrong');
+        if (!ok) btns[q.opts.findIndex(o => o.k === q.a)].classList.add('right');
+        sfx(ok ? 'good' : 'bad');
+        document.getElementById('fb').textContent = ok ? pick(['נכון! 👏', 'מעולה! 🎉', 'בול! 🎯', 'יפה מאוד! 🌟']) : 'לא הפעם 🙂 כך פותרים:';
+        const why = document.getElementById('why'); why.hidden = false; why.innerHTML = '✏️ ' + q.sol;
+        const next = document.getElementById('next'); next.hidden = false; next.focus();
+        next.onclick = () => { i++; i < round.length ? show() : luResult(id, results.filter(Boolean).length, round.length, review, hinted); };
+      });
+    }
+    show();
+  }
+  function luResult(id, right, total, review, hinted) {
+    const stars = right >= total * 0.9 ? 3 : right >= total * 0.6 ? 2 : right > 0 ? 1 : 0;
+    addStars(right, right, total, hinted ? `רמזים ב-${hinted} תרגילים` : '');
+    S.stats.luMathGames = (S.stats.luMathGames || 0) + 1;
+    S.stats.luMathRight = (S.stats.luMathRight || 0) + right;
+    if (right === total) S.stats.luMathPerfect = (S.stats.luMathPerfect || 0) + 1;
+    markPlayed(); save();
+    sfx(stars >= 2 ? 'win' : 'good'); if (stars >= 2) confetti();
+    const msg = right === total ? 'וואו, מושלם! 🤩' : stars === 3 ? 'מצוין! 🎉' : stars === 2 ? 'כל הכבוד! 👏' : 'ממשיכים להתאמן 💪';
+    h(`<section class="panel center">
+      <div class="eng-mascot">${LULI_MATH[id].emoji}</div>
+      <h1>${msg}</h1>
+      <div class="result-stars">${[1, 2, 3].map(k => `<span class="${k <= stars ? '' : 'off'}">⭐</span>`).join('')}</div>
+      <p style="font-size:20px">הצלחת <b>${right}</b> מתוך ${total} · קיבלת <b>${right}</b> כוכבים</p>
+      ${review.length ? `<div class="label" style="text-align:right">לחזור על:</div><ul class="mistakes lu-review">${review.map(q => `<li><span class="mx" dir="ltr"><b>${q.q}</b></span><div>${q.sol}</div></li>`).join('')}</ul>` : ''}
+      <div class="row center" style="margin-top:12px">
+        <button class="btn" id="again">🔁 עוד פעם</button>
+        <button class="btn ghost" data-go="hebrew">${LULI_ICON} לאיזור של לולי</button>
+      </div>
+    </section>`);
+    document.getElementById('again').onclick = () => luPlay(id); bindGo();
+    checkBadges();
+  }
+
   // ===== Daily challenge: each day, 10 game variants per area =====
   // An item: key (what is played, e.g. "tenGrammar:mod"), t (title), route (where "go" opens),
   // screen + chips (where to draw the gold frame), set() (choose the settings before opening).
@@ -3245,6 +3343,8 @@
       it('lePast:reg', 'אנגלית – Past Simple: פעלים רגילים', 'lePast', () => { lePastKind = 'reg'; }, ['[data-k="reg"]']),
       it('leBuild', 'אנגלית – בונים משפט', 'leBuild'),
       ...LE_READING.map((r, k) => it('leReading:' + k, 'אנגלית – קריאה: ' + r.title, 'leReading?p=' + k, null, [`[data-p="${k}"]`], 'leReading')),
+      // math joined on Dec 25; it enters the draw a day later, so that day's list did not change in the middle
+      ...(today() >= '2026-12-26' ? Object.entries(LULI_MATH).flatMap(([id, g]) => Object.entries(g.kinds).map(([k, x]) => it(id + ':' + k, g.title + ' – ' + x.label.replace(/^\S+\s/, ''), id, () => { luKind[id] = k; }, [`[data-t="${k}"]`]))) : []),
     ];
     if (area === 'duv') return [
       it('duvSearch', 'תפזורת', 'duvSearch'), it('duvMissing', 'האות החסרה', 'duvMissing'), it('duvWrite', 'כותבים מילה', 'duvWrite'),
@@ -3283,6 +3383,7 @@
       case 'memory': return 'memory:' + memPairs;
       case 'trivia': return 'trivia:' + trMode;
       case 'wordsearch': return 'wordsearch:' + wsLevel;
+      case 'luFrac': case 'luDec': case 'luNeg': case 'luEq': return name + ':' + luKindOf(name);
       case 'leVocab': return 'leVocab:' + leVocabType;
       case 'leGrammar': return 'leGrammar:' + leTopic;
       case 'lePast': return 'lePast:' + lePastKind;

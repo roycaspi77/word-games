@@ -5,6 +5,7 @@ A cheerful Hebrew vocabulary app for kids that you can install on a phone or com
 ## What's inside
 The home screen has three areas plus achievements:
 - **🍭 Luli's area (האיזור של לולי)**: Hebrew vocabulary for 6th grade, with the memory game, trivia, word search, flash cards, dictionary and word of the day below.
+  - **🧮 Math for 6th grade** (exercises, hints and solutions in `docs/luli-math.js`): 🍕 fractions and mixed numbers, 🔟 decimals, 🌡️ negative numbers, ⚖️ equations (find X). 10 random exercises with 4 options, a two-step hint for each exercise (the rule, then the first step with its numbers), and the full solution after each answer.
   - **🗣️ English for 6th grade** (inside Luli's area, data in `docs/luli-english.js`): built on the curriculum's A1 level and Band I, with the question types of the national 6th-grade English exam. All texts are original.
     - *אוצר מילים*: word for a picture, word for a definition, opposites and sentence completion.
     - *דקדוק*: there is/are, was/were, comparatives, can, wh- questions, my/his/her/their, tenses, a/an and plurals, with Hebrew explanations.
