@@ -490,6 +490,22 @@ body.ten { background: linear-gradient(160deg, #fed7aa 0%, #fde68a 45%, #fecaca 
   font-family: var(--font-body); text-align: right;
 }
 .daily-item.done { background: #dcfce7; border-color: #86efac; color: #166534; }
+/* Duvduv's stories */
+.story-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; margin-top: 16px; }
+.story-pick { border: 0; border-radius: 20px; background: #fff; padding: 14px 8px; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 4px; box-shadow: 0 5px 0 rgba(190, 18, 60, .18); color: #1e1b4b; }
+.story-pick .e { font-size: 44px; line-height: 1.2; }
+.story-pick .n { font-family: var(--font-niqqud); font-size: 22px; font-weight: 700; line-height: 1.5; }
+.story-pick .s { font-size: 16px; }
+.story-title { font-family: var(--font-niqqud); font-size: 32px; color: #be123c; margin: 0 0 6px; }
+.story { font-family: var(--font-niqqud); font-size: 28px; line-height: 1.8; font-weight: 700; color: #1e1b4b; background: #fff7ed; border-radius: 18px; padding: 10px 16px; margin: 8px auto 16px; max-width: 600px; text-align: right; }
+.story span { display: block; border-radius: 10px; padding: 0 6px; }
+.story .found { background: #fde047; }
+.story-q { font-family: var(--font-niqqud); font-size: 28px; line-height: 1.6; font-weight: 700; color: #be123c; }
+.story-opts { display: grid; gap: 10px; max-width: 420px; margin: 10px auto 0; }
+.story-opt { border: 0; border-radius: 16px; background: #fff; box-shadow: 0 4px 0 #fda4af, 0 0 0 2px #fecdd3; font-family: var(--font-niqqud); font-size: 27px; font-weight: 700; line-height: 1.6; padding: 6px 12px; min-height: 58px; color: #1e1b4b; cursor: pointer; }
+.story-opt.right { background: #bbf7d0; }
+.story-opt.wrong { background: #fecaca; }
+@media (max-width: 480px) { .story { font-size: 25px; line-height: 1.7; padding: 8px 10px; } .story-q { font-size: 26px; } .story-opt { min-height: 52px; font-size: 25px; } #next { scroll-margin-bottom: 14px; } }
 /* Luli's math games */
 .mx, .col { direction: ltr; unicode-bidi: isolate; display: inline-block; white-space: nowrap; }
 .fr { display: inline-flex; flex-direction: column; vertical-align: middle; text-align: center; line-height: 1.15; margin: 0 .12em; font-size: .78em; }

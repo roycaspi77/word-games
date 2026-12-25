@@ -386,6 +386,8 @@
     { id: 'duvEnglish', e: '🗣️', t: 'Hello!',            d: '30 תשובות נכונות במילים באנגלית', v: () => st().duvEnRight || 0, goal: 30 },
     { id: 'duvReader', e: '📗', t: 'קורא אלוף',          d: 'פתרת 20 חידות מי אני',            v: () => st().duvRiddles || 0, goal: 20 },
     { id: 'duv20',    e: '🧺', t: 'סל דובדבנים',         d: '20 משחקים באיזור של דובדוב',    v: () => st().duvGames, goal: 20 },
+    { id: 'duvStory5', e: '📖', t: 'תולעת סיפורים',      d: 'קראת 5 סיפורים של דובדוב',      v: () => Object.keys(S.duvStories || {}).length, goal: 5 },
+    { id: 'duvStoryAll', e: '📚', t: 'אלוף הסיפורים',    d: 'קראת את כל הסיפורים של דובדוב', v: () => Object.keys(S.duvStories || {}).length, goal: (window.KIDS_STORIES || []).length },
     // Noshnosh's area (English)
     { id: 'eng1',     e: '🍝', t: 'Hello World',          d: 'שיחקת באיזור של נושנוש',        v: () => st().engGames, goal: 1 },
     { id: 'engPerfect', e: '✅', t: 'Perfect!',            d: 'סבב מושלם באנגלית',             v: () => st().engPerfect, goal: 1 },
@@ -434,7 +436,7 @@
   ];
 
   // ---------- screens ----------
-  const SCREENS = { home, stars, progress, luliPlan, luFrac, luDec, luNeg, luEq, hebrew, leEnglish, leVocab, leGrammar, lePast, leBuild, leReading, memory, trivia, wordsearch, flash, words, badges, settings, duvduv, duvFirst, duvRead, duvBuild, duvMissing, duvWrite, duvSound, duvRhyme, duvSentence, duvSearch, duvEnglish, duvMath, english, engVocab, engSpell, engTense, engSignal, engRules, engGrammar8, engForms, engJoin, engReading, tenth, tenVocab, tenGrammar, tenReading, tenWriting, tenListening };
+  const SCREENS = { home, stars, progress, luliPlan, luFrac, luDec, luNeg, luEq, hebrew, leEnglish, leVocab, leGrammar, lePast, leBuild, leReading, memory, trivia, wordsearch, flash, words, badges, settings, duvduv, duvFirst, duvRead, duvBuild, duvMissing, duvWrite, duvSound, duvRhyme, duvSentence, duvSearch, duvEnglish, duvMath, duvStory, english, engVocab, engSpell, engTense, engSignal, engRules, engGrammar8, engForms, engJoin, engReading, tenth, tenVocab, tenGrammar, tenReading, tenWriting, tenListening };
   let backTo = '#home';
   function route() {
     const name = (location.hash || '#home').slice(1).split('?')[0];
@@ -1052,6 +1054,7 @@
   const KID_LETTERS = [...new Set(KIDS.map(k => k.letter))];
   const LETTER_NAMES = window.LETTER_NAMES || {};
   const DUV_GAMES = [
+    { id: 'duvStory',    emoji: '📖', title: 'קוראים סיפור',      sub: 'סיפור קצר ו-3 שאלות',           tile: 'tile-cherry' },
     { id: 'duvSearch',   emoji: '🔎', title: 'תפזורת',            sub: 'מוצאים בלוח את המילים של התמונות', tile: 'tile-pink' },
     { id: 'duvMissing',  emoji: '🕵️', title: 'האות החסרה',        sub: 'איזו אות חסרה במילה? (מאתגר!)', tile: 'tile-blue' },
     { id: 'duvWrite',    emoji: '✍️', title: 'כותבים מילה',       sub: 'רואים תמונה וכותבים את כל המילה', tile: 'tile-purple' },
@@ -1085,7 +1088,7 @@
     return `<div class="q-progress">${Array.from({ length: total }, (_, k) => `<i class="${k < i ? (results[k] ? 'ok' : 'bad') : k === i ? 'now' : ''}"></i>`).join('')}</div>`;
   }
 
-  function duvResult(right, total, again) {
+  function duvResult(right, total, again, againLabel) {
     const stars = right >= total * 0.9 ? 3 : right >= total * 0.6 ? 2 : right > 0 ? 1 : 0;
     addStars(right, right, total);
     S.stats.duvGames++;
@@ -1099,7 +1102,7 @@
       <div class="result-stars">${[1, 2, 3].map(k => `<span class="${k <= stars ? '' : 'off'}">⭐</span>`).join('')}</div>
       <p style="font-size:22px">הצלחת <b>${right}</b> מתוך ${total} · קיבלת <b>${right}</b> כוכבים</p>
       <div class="row center">
-        <button class="btn cherry" id="again">🔁 עוד פעם</button>
+        <button class="btn cherry" id="again">${againLabel || '🔁 עוד פעם'}</button>
         <button class="btn ghost" data-go="duvduv">🍒 לאיזור של דובדוב</button>
       </div>
     </section>`);
@@ -1500,6 +1503,77 @@
       });
     }
     show();
+  }
+
+  // 12. reading: a short story with niqqud, then 3 questions with the story still on the screen (docs/kids-stories.js)
+  const KIDS_STORIES = window.KIDS_STORIES || [];
+  function duvStory() {
+    const done = S.duvStories || {};
+    const n = Object.keys(done).length;
+    h(`<section>
+      <div class="panel center">
+        <h2>📖 קוראים סיפור</h2>
+        <p class="muted">קוראים סיפור קצר ועונים על 3 שאלות. קראת ${n} מתוך ${KIDS_STORIES.length} סיפורים.</p>
+        <button class="btn cherry" id="go">🚀 סיפור חדש</button>
+      </div>
+      <div class="story-list">${KIDS_STORIES.map((x, k) => `<button class="story-pick" data-k="${k}">
+        <span class="e">${x.e}</span><span class="n">${x.t}</span>${done[k] !== undefined ? `<span class="s">${'⭐'.repeat(done[k]) || '📖'}</span>` : ''}
+      </button>`).join('')}</div>
+    </section>`);
+    $app.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { sfx('tap'); duvStoryPlay(+b.dataset.k); });
+    document.getElementById('go').onclick = () => { sfx('tap'); duvStoryNext(); };
+  }
+  // a story that wasn't read yet; when all were read, any other story
+  function duvStoryNext(last) {
+    const all = KIDS_STORIES.map((_, k) => k).filter(k => k !== last), fresh = all.filter(k => (S.duvStories || {})[k] === undefined);
+    duvStoryPlay(pick(fresh.length ? fresh : all));
+  }
+  function duvStoryPlay(k) {
+    const x = KIDS_STORIES[k], results = [];
+    const text = `<div class="story">${x.s.map((s, j) => `<span data-s="${j}">${s}</span>`).join(' ')}</div>`;
+    const bindSay = (id, t) => { const b = document.getElementById(id); if (b) b.onclick = () => say(t, true); };
+    h(`<section><div class="panel center duv-card">
+      <div class="duv-pic small">${x.e}</div>
+      <h2 class="story-title">${x.t}</h2>
+      ${text}
+      <div class="row center">
+        ${voiceOn() ? '<button class="btn ghost small" id="sayB">🔊 עזרה: הקריאו לי</button>' : ''}
+        <button class="btn cherry" id="read">✅ קראתי! לשאלות</button>
+      </div>
+    </div></section>`);
+    scrollTo(0, 0);
+    bindSay('sayB', x.s.join(' '));
+    document.getElementById('read').onclick = () => { sfx('tap'); if (window.speechSynthesis) speechSynthesis.cancel(); show(0); };
+    function show(i) {
+      const [q, a, w1, w2, at] = x.qs[i], opts = shuffle([a, w1, w2]);
+      h(`<section><div class="panel center duv-card">
+        ${duvDots(results, i, x.qs.length)}
+        ${text}
+        <div class="story-q">${q}${voiceOn() ? ' <button class="icon-btn" id="sayQ" aria-label="השמעה">🔊</button>' : ''}</div>
+        <div class="story-opts">${opts.map((o, j) => `<button class="story-opt" data-j="${j}">${o}</button>`).join('')}</div>
+        <div class="feedback" id="fb"></div>
+        <button class="btn cherry" id="next" hidden>${i + 1 < x.qs.length ? 'לשאלה הבאה ⬅️' : 'סיימתי! 🎉'}</button>
+      </div></section>`);
+      bindSay('sayQ', q);
+      const btns = [...$app.querySelectorAll('.story-opt')];
+      btns.forEach(b => b.onclick = () => {
+        btns.forEach(y => y.disabled = true);
+        const ok = opts[+b.dataset.j] === a;
+        results.push(ok);
+        b.classList.add(ok ? 'right' : 'wrong');
+        if (!ok) btns[opts.indexOf(a)].classList.add('right');
+        $app.querySelector(`[data-s="${at}"]`).classList.add('found'); // where the answer is in the story
+        sfx(ok ? 'good' : 'bad');
+        document.getElementById('fb').textContent = ok ? pick(DUV_PRAISE) : 'התשובה מסומנת בסיפור 👆';
+        const next = document.getElementById('next'); next.hidden = false; next.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        next.onclick = () => {
+          if (i + 1 < x.qs.length) return show(i + 1);
+          const right = results.filter(Boolean).length;
+          S.duvStories = S.duvStories || {}; S.duvStories[k] = Math.max(S.duvStories[k] || 0, right);
+          duvResult(right, x.qs.length, () => duvStoryNext(k), '📖 עוד סיפור');
+        };
+      });
+    }
   }
 
   // 11. math: + and − up to 50, × and : with numbers up to 20 (answers are whole numbers, never negative)
@@ -3351,6 +3425,7 @@
       it('duvSentence', 'מי אני?', 'duvSentence'), it('duvSound', 'הצליל הראשון', 'duvSound'),
       ...Object.entries(DUV_MATH).map(([k, l]) => it('duvMath:' + k, 'חשבון – ' + l.replace(/^\S+\s/, ''), 'duvMath', () => { duvMathKind = k; }, [`[data-k="${k}"]`])),
       ...Object.entries(KIDS_EN).map(([k, c]) => it('duvEnglish:' + k, 'אנגלית – ' + c.title.replace(/^\S+\s/, ''), 'duvEnglish', () => { duvEnCat = k; }, [`[data-c="${k}"]`])),
+      ...(today() >= '2026-12-26' ? [it('duvStory', 'קוראים סיפור', 'duvStory')] : []), // added on Dec 25, in the draw from the next day
     ];
     if (area === 'eng') return [
       ...['en', 'he'].flatMap(m => EN_LISTS.map(l => it(`engVocab:${m}:${l}`, `אוצר מילים – ${m === 'en' ? 'English ← עברית' : 'עברית ← English'} (${(window.EN_LIST_NAMES || {})[l] || 'רשימה ' + l})`, 'engVocab', () => { enVocabMode = m; enList = String(l); }, [`[data-m="${m}"]`, `[data-list="${l}"]`]))),
