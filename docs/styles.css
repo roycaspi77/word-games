@@ -97,6 +97,13 @@ p { line-height: 1.6; }
 .row.center { justify-content: center; }
 
 /* home */
+.app-banner {
+  text-align: center; color: #fff; border-radius: 24px; padding: 14px 10px 18px; margin-bottom: 16px; font-family: var(--font-title); font-weight: 700;
+  background: linear-gradient(120deg, #0369a1, var(--purple) 55%, #be185d); box-shadow: 0 6px 0 rgba(0, 0, 0, .14);
+}
+.app-banner .drops { display: inline-block; font-size: 44px; line-height: 1.2; animation: bob 2.4s ease-in-out infinite; }
+.app-banner-text { font-size: clamp(16px, 4.7vw, 32px); white-space: nowrap; }
+.app-banner-text b { font-size: 1.45em; font-weight: 800; color: #fde047; }
 .hello { display: flex; align-items: center; gap: 14px; }
 .hello .owl { font-size: 54px; animation: bob 2.4s ease-in-out infinite; }
 @keyframes bob { 50% { transform: translateY(-6px) rotate(-4deg); } }

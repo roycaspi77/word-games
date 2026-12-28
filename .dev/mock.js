@@ -24,6 +24,7 @@
   }
   const ss = {
     getId: () => 'mock',
+    rename: () => {},
     getSheetByName: n => data[n] ? sheet(n) : null,
     insertSheet: n => { data[n] = []; persist(); return sheet(n); },
   };

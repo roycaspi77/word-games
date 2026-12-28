@@ -1,4 +1,4 @@
-/* משחקי מילים – משחקים בעברית לילדים. Vanilla JS, no build step. */
+/* שפריצר (Shpritzer) – משחקי לימוד לילדים. Vanilla JS, no build step. */
 (function () {
   'use strict';
 
@@ -22,6 +22,7 @@
   // ---------- who is playing ----------
   // A personal link (…/word-games/?u=<token>) picks the player. Each player has their own
   // progress on the device, so brothers and sisters can share a tablet.
+  // the keys keep the app's first name (wordgames): changing them would lose the saved progress
   const CUR = 'wordgames.current', PROFILES = 'wordgames.profiles';
   const ls = {
     get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } },
@@ -470,6 +471,7 @@
     const nm = S.name || (S.me && S.me.name) || '';
     const greet = nm ? `שלום ${esc(nm)}!` : 'שלום!';
     h(`<section>
+      <div class="app-banner"><span class="drops" aria-hidden="true">🧠💦</span><div class="app-banner-text"><b>שפריצר</b> - שפריצים של ידע למוח</div></div>
       <div class="panel hello">
         <div class="owl">🦉</div>
         <div style="flex:1">

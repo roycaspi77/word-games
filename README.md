@@ -1,6 +1,8 @@
-# משחקי מילים
+# שפריצר (Shpritzer)
 
-A cheerful Hebrew vocabulary app for kids that you can install on a phone or computer. It's a PWA: a static site on GitHub Pages that also works offline. It has no backend and needs no login.
+**שפריצר - שפריצים של ידע למוח**
+
+A cheerful learning-games app for kids (Hebrew, English and math) that you can install on a phone or computer. It's a PWA: a static site on GitHub Pages that also works offline. It has no backend and needs no login.
 
 ## What's inside
 The home screen has three areas plus achievements:
@@ -84,7 +86,7 @@ With the backend, each person opens a personal link (`…/word-games/?u=<token>`
 Without a backend (`docs/config.js` empty), the app works as before, with progress on each device only.
 
 ### One-time setup
-1. Create a Google Sheet (for example "משחקי מילים – התקדמות") → Extensions → Apps Script.
+1. Create a Google Sheet (for example "שפריצר – התקדמות") → Extensions → Apps Script.
 2. Paste `apps-script/Code.gs` and save. Run `setup` once and allow access. It creates the Users and Events sheets, with a personal link for each person in the Users sheet.
 3. Deploy → New deployment → Web app. Execute as: Me. Who has access: Anyone. Copy the `/exec` URL.
 4. Put the URL in `docs/config.js` (`window.WORD_GAMES_API = '…/exec'`) and push.
@@ -112,7 +114,7 @@ To upgrade the backend later: paste the new `Code.gs`, run `setup`, then Deploy 
 - **Computer (Chrome/Edge)**: the install icon in the address bar, or Settings in the app → "Install app".
 
 ## Updates
-After changing a file, raise `VERSION` in `docs/sw.js`, for example to `wordgames-v2`, so installed copies pick up the change.
+After changing a file, raise `VERSION` in `docs/sw.js`, for example to `shpritzer-v38`, so installed copies pick up the change.
 
 ## Running locally
 `python -m http.server 8772 --directory docs`, then open http://localhost:8772

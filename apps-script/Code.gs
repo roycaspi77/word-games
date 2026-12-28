@@ -1,5 +1,5 @@
 /**
- * משחקי מילים — Google Apps Script backend, bound to a Google Sheet.
+ * שפריצר (Shpritzer) — Google Apps Script backend, bound to a Google Sheet.
  *
  * What it does
  *   - Progress: after every finished game the app sends one row (who, area, game,
@@ -23,7 +23,7 @@
  * Deploy → Manage deployments → ✏️ Edit the existing deployment → New version.
  */
 
-const APP_NAME = 'משחקי מילים';
+const APP_NAME = 'שפריצר';
 const APP_URL = 'https://roycaspi77.github.io/word-games/';
 const VERSION = 3; // 2: daily challenge (status in progress(), 'bonus' stars); 3: Luli's study plan ('task' rows, tasks in progress())
 const MAX_TRANSFER = 500;
@@ -43,6 +43,7 @@ const FIRST_USERS = [
 // ---------- setup ----------
 function setup() {
   const ss = spreadsheet_();
+  ss.rename(APP_NAME + ' – התקדמות');
   Object.keys(HEADERS).forEach(name => {
     const sh = ss.getSheetByName(name) || ss.insertSheet(name);
     if (sh.getLastRow() === 0) {
@@ -61,10 +62,10 @@ function setup() {
       users.appendRow([token, name, role, now_(), APP_URL + '?u=' + token]);
     });
   }
-  // fill in missing links
+  // fill in missing links, and move old ones when APP_URL changes (the tokens stay the same)
   const rows = readAll_('Users');
   rows.forEach((u, i) => {
-    if (u.token && !u.link) users.getRange(i + 2, HEADERS.Users.indexOf('link') + 1).setValue(APP_URL + '?u=' + u.token);
+    if (u.token && u.link !== APP_URL + '?u=' + u.token) users.getRange(i + 2, HEADERS.Users.indexOf('link') + 1).setValue(APP_URL + '?u=' + u.token);
   });
   readAll_('Users').forEach(u => Logger.log(u.name + ' (' + u.role + '): ' + u.link));
 }
