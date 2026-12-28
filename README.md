@@ -13,7 +13,7 @@ The home screen has three areas plus achievements:
     - *דקדוק*: there is/are, was/were, comparatives, can, wh- questions, my/his/her/their, tenses, a/an and plurals, with Hebrew explanations.
     - *Past Simple*: 40 irregular and 16 regular verbs. Choose or type, with realistic wrong forms (goed, teached).
     - *בונים משפט*: tap English words in order to build the Hebrew sentence (personal details, like the exam's writing part).
-    - *הבנת הנקרא*: an email, an advertisement and a story, with literal and inference questions.
+    - *הבנת הנקרא*: 8 texts (email, advertisement, stories, recipe, chat, information), with literal and inference questions.
 - **🍒 Duvduv's area (האיזור של דובדוב)**: Hebrew for 1st grade.
 - **🍝 האיזור של נושנוש**: English for 8th grade.
 
@@ -31,7 +31,7 @@ The home screen has three areas plus achievements:
   - *הצליל הראשון*: niqqud practice. Choose the word's first sound (letter + vowel, e.g. בָּ / בִּ / בּוּ). The 1st-grade program focuses on letter knowledge and reading words with niqqud.
   - *חרוזים*: which picture rhymes with the word? It uses 12 rhyme groups (`KIDS_RHYMES`), and the wrong options never rhyme.
   - *מי אני?*: read a short riddle with niqqud ("אֲנִי שׂוֹחֶה בַּיָּם") and pick the picture. There are 18 riddles (`KIDS_RIDDLES`); riddles that could fit each other (sky, water, sweets) are never offered together.
-  - *מילים באנגלית*: first English words in 4 categories (colors, family, animals, fruit and vegetables). Learning cards with sound and a Hebrew-letter pronunciation, then a "listen and choose the picture" game.
+  - *מילים באנגלית*: first English words in 8 categories (colors, family, animals, fruit and vegetables, numbers, home and class, body, outside). Learning cards with sound and a Hebrew-letter pronunciation, then a "listen and choose the picture" game.
   - *חשבון*: 10 exercises, pick the answer out of 4. Two kinds: addition and subtraction up to 50 (never negative), and multiplication and division (`:`) where every number is at most 20. For × and : a hint button shows the cherries in groups.
   - It reads words and letter names aloud when the device has a Hebrew voice.
 - **🍝 האיזור של נושנוש**: English for 8th grade, with its data in `docs/english-data.js`:
@@ -49,7 +49,7 @@ The home screen has three areas plus achievements:
 - **🏀 האיזור של יובלולו**: English for 10th grade, built on the Israeli Ministry of Education curriculum, with its data in `docs/tenth-data.js` and all texts original:
   - *אוצר מילים*: based on the Ministry's Lexical Band III list. It has 799 words from **Core II (the 5-point Bagrut words; the default)** and 46 from Core I (4 points), each with a Hebrew meaning and an example sentence. Modes: the meaning, completing a sentence (the wrong options are always another part of speech), typing the English word, and 136 Core II expressions (break the ice, take it for granted…). Wrong options never share a Hebrew meaning with the right one.
   - *דקדוק*: 42 items over Present Perfect/Past Simple, Passive, Conditionals, Reported Speech, Relative Clauses and Modals. Each answer has a Hebrew explanation.
-  - *הבנת הנקרא*: 3 passages in the Module C format (article, human-interest, review) with 7 questions each: multiple choice, referents, sentence completion and a find-the-word question. The relevant paragraph is highlighted after each answer.
+  - *הבנת הנקרא*: 8 passages in the Module C format (articles, human-interest, review, essays, opinion) with 6-7 questions each: multiple choice, referents, sentence completion and a find-the-word question. The relevant paragraph is highlighted after each answer.
   - *כתיבה*: 6 Module C tasks (opinion, description, informal letter, 70–90 words). A live checklist based on the Bagrut rubric, phrase buttons, saved drafts, plus a linking-words quiz.
   - *הבנת הנשמע*: 4 clips in the oral exam's listening format (COBE), read aloud with a slow option and a transcript at the end, plus dictation with word-by-word marking.
 - **📖 Dictionary**: search, favourites ⭐, "hard words" and "mastered" filters, and read-aloud when the device has a Hebrew voice.
@@ -57,6 +57,9 @@ The home screen has three areas plus achievements:
 - **Word of the day** on the home screen, plus settings for the child's name and sound.
 - Every game can be played on all the words, new words only, hard words, favourites, or one letter.
 - Questions favour words the child hasn't learned yet and words they got wrong.
+- Question rotation: every game remembers what it asked (on the device), and a question comes back only after the others in that game. Wrong answers come back sooner. See `draw` and `mark` in `docs/app.js`.
+- The daily challenge puts yesterday's games at the end of the line.
+- `docs/more-luli-duv.js` and `docs/more-eng-ten.js` hold extra questions that are added to the original lists.
 
 Progress is saved on each device (localStorage).
 

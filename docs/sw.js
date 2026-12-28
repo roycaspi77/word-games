@@ -1,6 +1,6 @@
 // Offline support. Bump VERSION whenever any file in docs/ changes.
-const VERSION = 'shpritzer-v38';
-const FILES = ['./', 'index.html', 'config.js?v=38', 'styles.css?v=38', 'app.js?v=38', 'words.js?v=38', 'kids-words.js?v=38', 'kids-stories.js?v=38', 'english-data.js?v=38', 'tenth-data.js?v=38', 'luli-english.js?v=38', 'luli-plan.js?v=38', 'luli-math.js?v=38', 'manifest.webmanifest',
+const VERSION = 'shpritzer-v39';
+const FILES = ['./', 'index.html', 'config.js?v=39', 'styles.css?v=39', 'app.js?v=39', 'words.js?v=39', 'kids-words.js?v=39', 'kids-stories.js?v=39', 'english-data.js?v=39', 'tenth-data.js?v=39', 'luli-english.js?v=39', 'more-luli-duv.js?v=39', 'more-eng-ten.js?v=39', 'luli-plan.js?v=39', 'luli-math.js?v=39', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png'];
 
 self.addEventListener('install', e => {

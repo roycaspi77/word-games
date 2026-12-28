@@ -77,6 +77,8 @@
   function isHard(id) { const x = S.mastery[id]; return !!x && x.bad > 0 && x.streak < 2; }
   function record(id, ok) {
     const x = m(id);
+    if (!S.wordSeq) S.wordSeq = {};
+    S.wordSeq[id] = S.deckN = (S.deckN || 0) + 1;
     if (ok) { x.ok++; x.streak++; S.stats.correct++; } else { x.bad++; x.streak = 0; }
   }
   // every finished game calls this: it adds the stars here and queues one progress row for the server
@@ -212,12 +214,44 @@
     return false;
   }
 
-  // choose n words from the pool, preferring ones the child doesn't know yet
+  // ----- question rotation: a question comes back only after the others in its game were asked -----
+  // S.decks[game][question] = [how many times it was asked, when]. A wrong answer is not counted, so it returns sooner,
+  // but questions from the last round always go to the end of the line.
+  const drawn = new Map(); // question -> { id, key, base }, for mark()
+  function drawOrder(id, pool) {
+    const deck = (S.decks || {})[id] || {};
+    const items = pool.map(q => { const key = (hash(JSON.stringify(q)) >>> 0).toString(36), x = deck[key]; return { q, key, n: x ? x[0] : -1, at: x ? x[1] : 0 }; });
+    const seen = items.filter(x => x.at);
+    // a question added later joins the others where they are now, instead of coming back again and again to catch up
+    const base = seen.length ? Math.min(...seen.map(x => x.n)) : 0;
+    const recent = new Set(seen.sort((a, b) => b.at - a.at).slice(0, Math.min(12, Math.floor(pool.length * 0.45))));
+    items.forEach(x => drawn.set(x.q, { id, key: x.key, base }));
+    return shuffle(items).sort((a, b) => (recent.has(a) - recent.has(b)) || (a.n - b.n)).map(x => x.q);
+  }
+  const draw = (id, pool, n) => shuffle(drawOrder(id, pool).slice(0, n));
+  // call it when a question was answered; returns ok, so it fits inside results.push(...)
+  function mark(q, ok) {
+    const d = drawn.get(q);
+    if (d) {
+      S.decks = S.decks || {};
+      const deck = S.decks[d.id] || (S.decks[d.id] = {}), x = deck[d.key];
+      S.deckN = (S.deckN || 0) + 1;
+      deck[d.key] = [Math.max((x ? x[0] : 0) + (ok ? 1 : 0), d.base), S.deckN];
+      save();
+    }
+    return ok;
+  }
+
+  // choose n words from the pool, preferring ones the child doesn't know yet and that were not played lately
   function choose(pool, n, accept) {
+    const seq = S.wordSeq || {};
+    const lately = pool.filter(w => seq[w.id]).sort((a, b) => seq[b.id] - seq[a.id]).slice(0, Math.min(150, Math.floor(pool.length * 0.6)));
+    const wait = new Map(lately.map((w, k) => [w, 1 + 1.5 * (1 - k / lately.length)]));
     const weighted = shuffle(pool).map(w => {
       const x = S.mastery[w.id];
       let score = Math.random();
       if (!x) score += 0.6; else if (isHard(w.id)) score += 1; else if (isMastered(w.id)) score -= 0.6;
+      score -= wait.get(w) || 0;
       return { w, score };
     }).sort((a, b) => b.score - a.score).map(o => o.w);
     const out = [];
@@ -1115,7 +1149,7 @@
 
   // 1. which letter does the picture start with?
   function duvFirst() {
-    const qs = shuffle(KIDS).slice(0, 10), results = [];
+    const qs = draw('duvFirst', KIDS, 10), results = [];
     let i = 0;
     function show() {
       const w = qs[i];
@@ -1139,7 +1173,7 @@
       btns.forEach(b => b.onclick = () => {
         btns.forEach(x => x.disabled = true);
         const ok = b.dataset.o === w.letter;
-        results.push(ok);
+        results.push(mark(qs[i], ok));
         document.getElementById('dw').classList.remove('hide');
         if (ok) { b.classList.add('right'); sfx('good'); document.getElementById('fb').textContent = pick(DUV_PRAISE); }
         else {
@@ -1156,7 +1190,7 @@
 
   // 2. read the word and choose its picture
   function duvRead() {
-    const qs = shuffle(KIDS).slice(0, 10), results = [];
+    const qs = draw('duvRead', KIDS, 10), results = [];
     let i = 0;
     function show() {
       const w = qs[i];
@@ -1174,7 +1208,7 @@
       btns.forEach(b => b.onclick = () => {
         btns.forEach(x => x.disabled = true);
         const ok = opts[+b.dataset.k] === w;
-        results.push(ok);
+        results.push(mark(qs[i], ok));
         if (ok) { b.classList.add('right'); sfx('good'); document.getElementById('fb').textContent = pick(DUV_PRAISE); }
         else { b.classList.add('wrong'); sfx('bad'); btns[opts.indexOf(w)].classList.add('right'); document.getElementById('fb').textContent = 'כמעט! זאת התמונה הנכונה 👆'; }
         say(w.w, true);
@@ -1186,7 +1220,7 @@
 
   // 3. build the word from its letters (each letter keeps its niqqud)
   function duvBuild() {
-    const qs = shuffle(KIDS.filter(k => k.parts.length >= 2 && k.parts.length <= 5)).slice(0, 8), results = [];
+    const qs = draw('duvBuild', KIDS.filter(k => k.parts.length >= 2 && k.parts.length <= 5), 8), results = [];
     let i = 0;
     function show() {
       const w = qs[i], parts = w.parts;
@@ -1217,7 +1251,7 @@
         sfx('tap'); b.disabled = true; b.classList.add('used');
         slots[pos].textContent = t.p; slots[pos].classList.add('filled'); pos++;
         if (pos === parts.length) {
-          const ok = mistakes === 0; results.push(ok);
+          const ok = mistakes === 0; results.push(mark(qs[i], ok));
           S.stats.duvBuilt++; save();
           sfx('good'); confetti(40); say(w.w, true);
           document.getElementById('fb').textContent = pick(DUV_PRAISE);
@@ -1237,7 +1271,7 @@
   };
   const FINALS = 'ךםןףץ';
   function duvMissing() {
-    const qs = shuffle(KIDS.filter(k => k.parts.length >= 3)).slice(0, 10), results = [];
+    const qs = draw('duvMissing', KIDS.filter(k => k.parts.length >= 3), 10), results = [];
     let i = 0;
     function show() {
       const w = qs[i];
@@ -1264,7 +1298,7 @@
       btns.forEach(b => b.onclick = () => {
         btns.forEach(x => x.disabled = true);
         const ok = b.dataset.o === L;
-        results.push(ok);
+        results.push(mark(qs[i], ok));
         if (ok) S.stats.duvMissing++;
         save();
         document.getElementById('dw').innerHTML = w.parts.map((p, j) => j === k ? `<span class="duv-found ${ok ? '' : 'fix'}">${p}</span>` : p).join('');
@@ -1288,7 +1322,7 @@
   let duvKeyHandler = null;
   document.addEventListener('keydown', e => { if (duvKeyHandler && location.hash === '#duvWrite') duvKeyHandler(e); });
   function duvWrite() {
-    const qs = shuffle(KIDS.filter(k => { const n = strip(k.w).replace(/[^א-ת]/g, '').length; return n >= 2 && n <= 6; })).slice(0, 8), results = [];
+    const qs = draw('duvWrite', KIDS.filter(k => { const n = strip(k.w).replace(/[^א-ת]/g, '').length; return n >= 2 && n <= 6; }), 8), results = [];
     let i = 0;
     function show() {
       const w = qs[i], target = [...strip(w.w).replace(/[^א-ת]/g, '')];
@@ -1336,7 +1370,7 @@
         const ok = locked.every(Boolean);
         if (ok) {
           busy = true;
-          results.push(tries === 1 && hints === 0);
+          results.push(mark(qs[i], tries === 1 && hints === 0));
           S.stats.duvWritten = (S.stats.duvWritten || 0) + 1; save();
           sfx('good'); confetti(40);
           fb.innerHTML = `${pick(DUV_PRAISE)} <span class="duv-word-small">${w.w}</span>`;
@@ -1353,7 +1387,7 @@
           target.forEach((_, k) => { if (!locked[k]) typed[k] = ''; });
           busy = false; paint();
           if (tries >= 3) { // after three tries, show the word and move on
-            busy = true; results.push(false);
+            busy = true; results.push(mark(qs[i], false));
             target.forEach((c, k) => { typed[k] = c; locked[k] = true; });
             paint(); fb.innerHTML = `ככה כותבים: <span class="duv-word-small">${w.w}</span>`; say(w.w, true);
             later(() => { i++; i < qs.length ? show() : duvResult(results.filter(Boolean).length, qs.length, duvWrite); }, 2600);
@@ -1403,7 +1437,7 @@
   const syllable = (fs, g) => fs.cons + (g === fs.g ? fs.sign : VOWEL_SIGNS[g]);
   function duvSound() {
     const pool = KIDS.filter(k => firstSound(k));
-    const qs = shuffle(pool).slice(0, 10), results = [];
+    const qs = draw('duvSound', pool, 10), results = [];
     let i = 0;
     function show() {
       const w = qs[i], fs = firstSound(w);
@@ -1423,7 +1457,7 @@
       btns.forEach(b => b.onclick = () => {
         btns.forEach(x => x.disabled = true);
         const ok = b.dataset.g === fs.g;
-        results.push(ok);
+        results.push(mark(qs[i], ok));
         document.getElementById('dw').classList.remove('hide');
         b.classList.add(ok ? 'right' : 'wrong');
         if (!ok) btns.find(x => x.dataset.g === fs.g).classList.add('right');
@@ -1440,7 +1474,7 @@
   const KIDS_RHYMES = (window.KIDS_RHYMES || []).map(([end, words]) => ({ end, words: words.map(([e, w]) => ({ e, w })) }));
   function duvRhyme() {
     const all = KIDS_RHYMES.flatMap((g, gi) => g.words.map(x => ({ ...x, gi })));
-    const qs = shuffle(all).slice(0, 10), results = [];
+    const qs = draw('duvRhyme', all, 10), results = [];
     let i = 0;
     function show() {
       const x = qs[i], g = KIDS_RHYMES[x.gi];
@@ -1462,7 +1496,7 @@
       btns.forEach(b => b.onclick = () => {
         btns.forEach(y => y.disabled = true);
         const ok = opts[+b.dataset.k] === right;
-        results.push(ok);
+        results.push(mark(qs[i], ok));
         b.classList.add(ok ? 'right' : 'wrong');
         if (!ok) btns[opts.indexOf(right)].classList.add('right');
         sfx(ok ? 'good' : 'bad');
@@ -1477,7 +1511,7 @@
   // 9. reading sentences: read a riddle and find the picture
   const KIDS_RIDDLES = (window.KIDS_RIDDLES || []).map(([e, w, s, g]) => ({ e, w, s, g }));
   function duvSentence() {
-    const qs = shuffle(KIDS_RIDDLES).slice(0, 8), results = [];
+    const qs = draw('duvSentence', KIDS_RIDDLES, 8), results = [];
     let i = 0;
     function show() {
       const r = qs[i];
@@ -1495,7 +1529,7 @@
       btns.forEach(b => b.onclick = () => {
         btns.forEach(y => y.disabled = true);
         const ok = opts[+b.dataset.k] === r;
-        results.push(ok); if (ok) S.stats.duvRiddles = (S.stats.duvRiddles || 0) + 1;
+        results.push(mark(qs[i], ok)); if (ok) S.stats.duvRiddles = (S.stats.duvRiddles || 0) + 1;
         b.classList.add(ok ? 'right' : 'wrong');
         if (!ok) btns[opts.indexOf(r)].classList.add('right');
         sfx(ok ? 'good' : 'bad');
@@ -1528,7 +1562,8 @@
   // a story that wasn't read yet; when all were read, any other story
   function duvStoryNext(last) {
     const all = KIDS_STORIES.map((_, k) => k).filter(k => k !== last), fresh = all.filter(k => (S.duvStories || {})[k] === undefined);
-    duvStoryPlay(pick(fresh.length ? fresh : all));
+    const k = fresh.length ? pick(fresh) : draw('duvStory', all, 1)[0];
+    mark(k, true); duvStoryPlay(k);
   }
   function duvStoryPlay(k) {
     const x = KIDS_STORIES[k], results = [];
@@ -1652,7 +1687,7 @@
   // 10. word search with pictures: small board, words go across (right to left) or down
   function duvSearch() {
     const N = 9, want = 10; // 10 pictures on a 9x9 board
-    const words = shuffle(KIDS.map(k => ({ k, s: strip(k.w).replace(/[^א-ת]/g, '') })).filter(x => x.s.length >= 2 && x.s.length <= 6));
+    const words = drawOrder('duvSearch', KIDS).map(k => ({ k, s: strip(k.w).replace(/[^א-ת]/g, '') })).filter(x => x.s.length >= 2 && x.s.length <= 6);
     let best = null;
     for (let attempt = 0; attempt < 60 && !(best && best.placed.length >= want); attempt++) {
       const g = Array.from({ length: N }, () => Array(N).fill(''));
@@ -1665,6 +1700,7 @@
       }
       if (!best || placed.length > best.placed.length) best = { g, placed };
     }
+    best.placed.forEach(p => mark(p.w, true));
     best.g.forEach(row => row.forEach((v, c) => { if (!v) row[c] = pick(FILL); }));
     wsGame({
       g: best.g, placed: best.placed, again: duvSearch, big: true, bankClass: 'pics',
@@ -1703,7 +1739,7 @@
   }
   function duvEnglishPlay() {
     const words = KIDS_EN[duvEnCat].words;
-    const qs = shuffle(words).slice(0, 8), results = [];
+    const qs = draw('duvEnglish', words, 8), results = [];
     let i = 0;
     function show() {
       const x = qs[i];
@@ -1721,7 +1757,7 @@
       btns.forEach(b => b.onclick = () => {
         btns.forEach(y => y.disabled = true);
         const ok = opts[+b.dataset.k] === x;
-        results.push(ok); if (ok) S.stats.duvEnRight = (S.stats.duvEnRight || 0) + 1;
+        results.push(mark(qs[i], ok)); if (ok) S.stats.duvEnRight = (S.stats.duvEnRight || 0) + 1;
         b.classList.add(ok ? 'right' : 'wrong');
         if (!ok) btns[opts.indexOf(x)].classList.add('right');
         sfx(ok ? 'good' : 'bad');
@@ -1862,7 +1898,7 @@
     document.getElementById('go').onclick = engVocabPlay;
   }
   function engVocabPlay() {
-    const qs = shuffle(enPool()).slice(0, 10), results = [], wrong = [];
+    const qs = draw('engVocab:' + enVocabMode, enPool(), 10), results = [], wrong = [];
     const fromEn = enVocabMode === 'en';
     let i = 0;
     function show() {
@@ -1882,7 +1918,7 @@
       btns.forEach(b => b.onclick = () => {
         btns.forEach(x => x.disabled = true);
         const ok = opts[+b.dataset.k] === w;
-        results.push(ok);
+        results.push(mark(qs[i], ok));
         if (ok) { b.classList.add('right'); sfx('good'); document.getElementById('fb').textContent = pick(EN_PRAISE); }
         else { wrong.push(w); b.classList.add('wrong'); btns[opts.indexOf(w)].classList.add('right'); sfx('bad'); document.getElementById('fb').innerHTML = `<span class="en">${esc(w.en)}</span> = ${esc(w.he)}`; }
         if (!fromEn) sayEn(w.en);
@@ -1904,7 +1940,7 @@
     document.getElementById('go').onclick = engSpellPlay;
   }
   function engSpellPlay() {
-    const qs = shuffle(enPool()).slice(0, 10), results = [], wrong = [];
+    const qs = draw('engSpell', enPool(), 10), results = [], wrong = [];
     let i = 0;
     function show() {
       const w = qs[i];
@@ -1922,7 +1958,7 @@
       input.focus();
       const sb = document.getElementById('sayB'); if (sb) sb.onclick = () => { sayEn(w.en); input.focus(); };
       const done = (ok) => {
-        results.push(ok); if (!ok) wrong.push(w);
+        results.push(mark(qs[i], ok)); if (!ok) wrong.push(w);
         if (ok) S.stats.engSpelled++;
         save();
         input.disabled = true; ['check', 'skip', 'hintB'].forEach(id => { document.getElementById(id).disabled = true; });
@@ -1976,7 +2012,7 @@
   }
   function engTensePlay() {
     // a balanced round: 5 Simple + 5 Progressive
-    const qs = shuffle([...shuffle(EN_TENSE.filter(q => q.t === 'S')).slice(0, 5), ...shuffle(EN_TENSE.filter(q => q.t === 'P')).slice(0, 5)]);
+    const qs = shuffle([...draw('engTense', EN_TENSE.filter(q => q.t === 'S'), 5), ...draw('engTense', EN_TENSE.filter(q => q.t === 'P'), 5)]);
     const results = [], wrong = [];
     const typing = enTenseMode === 'type';
     let i = 0;
@@ -2002,7 +2038,7 @@
       </div></section>`);
       const fb = document.getElementById('fb');
       const finish = (ok, chosenBtn) => {
-        results.push(ok); if (!ok) wrong.push({ en: filled(q), he: TENSE_HE[q.t] });
+        results.push(mark(qs[i], ok)); if (!ok) wrong.push({ en: filled(q), he: TENSE_HE[q.t] });
         if (ok) S.stats.engTenseRight++;
         save();
         document.getElementById('sent').innerHTML = blank(q, q.answers[0], ok ? 'ok' : 'fix');
@@ -2042,7 +2078,7 @@
   // 4. time expressions: which tense do they go with?
   function engSignal() {
     const all = [...EN_SIGNALS.S.map(w => ({ w, t: 'S' })), ...EN_SIGNALS.P.map(w => ({ w, t: 'P' }))];
-    const qs = shuffle(all).slice(0, 12), results = [], wrong = [];
+    const qs = draw('engSignal', all, 12), results = [], wrong = [];
     let i = 0;
     function show() {
       const q = qs[i];
@@ -2060,7 +2096,7 @@
       btns.forEach(b => b.onclick = () => {
         btns.forEach(x => x.disabled = true);
         const ok = b.dataset.t === q.t;
-        results.push(ok); if (!ok) wrong.push({ en: q.w, he: TENSE_NAME[q.t] });
+        results.push(mark(qs[i], ok)); if (!ok) wrong.push({ en: q.w, he: TENSE_NAME[q.t] });
         b.classList.add(ok ? 'right' : 'wrong');
         if (!ok) btns.find(x => x.dataset.t === q.t).classList.add('right');
         sfx(ok ? 'good' : 'bad');
@@ -2241,7 +2277,7 @@
       btns.forEach(b => b.onclick = () => {
         btns.forEach(x => x.disabled = true);
         const ok = opts[+b.dataset.k] === q.a;
-        results.push(ok);
+        results.push(mark(items[i], ok));
         if (!ok) review.push({ en: q.s.replace('___', q.a), he: '' });
         b.classList.add(ok ? 'right' : 'wrong');
         if (!ok) btns[opts.indexOf(q.a)].classList.add('right');
@@ -2294,7 +2330,7 @@
     return out;
   }
   function tenSpellPlay() {
-    const qs = shuffle(tenPool()).slice(0, 10), results = [], review = [];
+    const qs = draw('tenSpell', tenPool(), 10), results = [], review = [];
     let i = 0;
     function show() {
       const w = qs[i];
@@ -2313,7 +2349,7 @@
       const sb = document.getElementById('sayB'); if (sb) sb.onclick = () => { sayEn(w.en); input.focus(); };
       const good = TEN_VOCAB.filter(x => x === w || enSameMeaning(x, w)).map(x => normEn(x.en));
       const done = ok => {
-        results.push(ok); if (!ok) review.push({ en: w.en, he: w.he });
+        results.push(mark(qs[i], ok)); if (!ok) review.push({ en: w.en, he: w.he });
         input.disabled = true; ['check', 'skip', 'hintB'].forEach(id => { document.getElementById(id).disabled = true; });
         sayEn(w.en);
         later(() => { i++; i < qs.length ? show() : tenResult(results.filter(Boolean).length, qs.length, tenSpellPlay, review); }, ok ? 1300 : 2600);
@@ -2339,7 +2375,7 @@
     show();
   }
   function tenChunksPlay() {
-    const qs = shuffle(TEN_CHUNKS).slice(0, 10), results = [], review = [];
+    const qs = draw('tenChunks', TEN_CHUNKS, 10), results = [], review = [];
     let i = 0;
     function show() {
       const c = qs[i];
@@ -2358,7 +2394,7 @@
       btns.forEach(b => b.onclick = () => {
         btns.forEach(x => x.disabled = true);
         const ok = opts[+b.dataset.k] === c;
-        results.push(ok); if (!ok) review.push({ en: c.en, he: c.he });
+        results.push(mark(qs[i], ok)); if (!ok) review.push({ en: c.en, he: c.he });
         b.classList.add(ok ? 'right' : 'wrong'); if (!ok) btns[opts.indexOf(c)].classList.add('right');
         sfx(ok ? 'good' : 'bad'); sayEn(c.ex);
         document.getElementById('fb').textContent = ok ? pick(EN_PRAISE) : 'Not this time 🙂';
@@ -2369,7 +2405,7 @@
   }
   function tenVocabPlay() {
     const pool = tenPool();
-    const qs = shuffle(pool).slice(0, 10), results = [], review = [];
+    const qs = draw('tenVocab:' + tenVocabMode, pool, 10), results = [], review = [];
     const ctx = tenVocabMode === 'context';
     let i = 0;
     function show() {
@@ -2391,7 +2427,7 @@
       btns.forEach(b => b.onclick = () => {
         btns.forEach(x => x.disabled = true);
         const ok = opts[+b.dataset.k] === w;
-        results.push(ok); if (!ok) review.push({ en: w.en, he: w.he });
+        results.push(mark(qs[i], ok)); if (!ok) review.push({ en: w.en, he: w.he });
         b.classList.add(ok ? 'right' : 'wrong'); if (!ok) btns[opts.indexOf(w)].classList.add('right');
         sfx(ok ? 'good' : 'bad');
         if (ctx) document.getElementById('sent').innerHTML = esc(w.ex).replace('___', `<span class="blank ${ok ? 'ok' : 'fix'}">${esc(w.en)}</span>`);
@@ -2419,7 +2455,7 @@
   }
   function tenGrammarPlay() {
     const pool = tenTopic === 'mix' ? TEN_GRAMMAR : TEN_GRAMMAR.filter(g => g.topic === tenTopic);
-    const items = shuffle(pool).slice(0, tenTopic === 'mix' ? 10 : 7);
+    const items = draw('tenGrammar', pool, 10);
     tenMcRound(items, g => ({ s: g.s, a: g.a, wrong: g.wrong, why: g.why, tag: tenTopic === 'mix' ? TEN_TOPICS[g.topic] : '' }),
       (right, total, review) => { S.stats.tenGrammarRight += right; tenResult(right, total, tenGrammarPlay, review); });
   }
@@ -2537,7 +2573,7 @@
     $app.querySelectorAll('[data-w]').forEach(b => b.onclick = () => { sfx('tap'); location.hash = '#tenWriting?w=' + b.dataset.w; });
   }
   function tenLinkersPlay() {
-    tenMcRound(shuffle(TEN_LINKERS).slice(0, 10), l => l, (right, total, review) => tenResult(right, total, tenLinkersPlay, review));
+    tenMcRound(draw('tenLinkers', TEN_LINKERS, 10), l => l, (right, total, review) => tenResult(right, total, tenLinkersPlay, review));
   }
   function tenWriteChecks(t, text) {
     const words = text.match(/[A-Za-z]+(?:['’-][A-Za-z]+)*/g) || [];
@@ -2707,7 +2743,7 @@
     bindPlayer(() => clip.text, show);
   }
   function tenDictation() {
-    const qs = shuffle(TEN_DICTATION).slice(0, 6), results = [];
+    const qs = draw('tenDictation', TEN_DICTATION, 6), results = [];
     let i = 0;
     const words = s => normEn(s).split(' ').filter(Boolean);
     function show() {
@@ -2739,7 +2775,7 @@
         }
         const marked = s.split(' ').map((w, k) => `<span class="${hit.has(k) ? 'w-ok' : 'w-bad'}">${esc(w)}</span>`).join(' ');
         const ok = want.length === got.length && want.every((w, k) => w === got[k]);
-        results.push(ok); if (ok) S.stats.tenDictRight++;
+        results.push(mark(qs[i], ok)); if (ok) S.stats.tenDictRight++;
         save();
         input.disabled = true; document.getElementById('check').disabled = true;
         document.getElementById('res').innerHTML = marked;
@@ -2923,12 +2959,12 @@
   }
   function engGrammar8Play() {
     const pool = engTopic8 === 'mix' ? EN_GRAMMAR8 : EN_GRAMMAR8.filter(g => g.topic === engTopic8);
-    engRound(shuffle(pool).slice(0, 10), g => ({ s: g.s, a: g.a, wrong: g.wrong, why: g.why, tag: engTopic8 === 'mix' ? EN_TOPICS8[g.topic] : '' }), engGrammar8Play);
+    engRound(draw('engGrammar8', pool, 10), g => ({ s: g.s, a: g.a, wrong: g.wrong, why: g.why, tag: engTopic8 === 'mix' ? EN_TOPICS8[g.topic] : '' }), engGrammar8Play);
   }
 
   // joining sentences with conjunctions (the exam's "complex sentences" task)
   function engJoin() {
-    engRound(shuffle(EN_JOIN).slice(0, 10), j => j, engJoin);
+    engRound(draw('engJoin', EN_JOIN, 10), j => j, engJoin);
   }
 
   // verb forms: V2 (past) or V3 (past participle)
@@ -2947,7 +2983,7 @@
     document.getElementById('go').onclick = engFormsPlay;
   }
   function engFormsPlay() {
-    const qs = shuffle(EN_FORMS).slice(0, 10).map(v => ({ v, which: Math.random() < 0.5 ? 2 : 3 })), results = [], review = [];
+    const qs = draw('engForms', EN_FORMS, 10).map(v => ({ v, which: Math.random() < 0.5 ? 2 : 3 })), results = [], review = [];
     const typing = engFormsMode === 'type';
     let i = 0;
     function show() {
@@ -2969,7 +3005,7 @@
         <div class="feedback" id="fb"></div>
       </div></section>`);
       const finish = ok => {
-        results.push(ok); if (!ok) review.push({ en: `${v.v1} – ${v.v2[0]} – ${v.v3[0]}`, he: '' });
+        results.push(mark(qs[i].v, ok)); if (!ok) review.push({ en: `${v.v1} – ${v.v2[0]} – ${v.v3[0]}`, he: '' });
         $app.querySelector('.forms-row').innerHTML = `<span>${esc(v.v1)}</span><span class="${which === 2 ? (ok ? 'ok-word' : 'fix-word') : ''}">${esc(v.v2.join('/'))}</span><span class="${which === 3 ? (ok ? 'ok-word' : 'fix-word') : ''}">${esc(v.v3.join('/'))}</span>`;
         sfx(ok ? 'good' : 'bad'); sayEn(`${v.v1}, ${v.v2[0]}, ${v.v3[0]}`);
         document.getElementById('fb').textContent = ok ? pick(EN_PRAISE) : 'Not this time 🙂';
@@ -3024,7 +3060,7 @@
   }
 
   // ===== Luli's English (6th grade): A1 / Band I, like the national 6th-grade English exam =====
-  const LE_VOCAB = (window.LE_VOCAB || []).map(([type, prompt, answer]) => ({ type, prompt, answer }));
+  const LE_VOCAB = (window.LE_VOCAB || []).map(([type, prompt, answer, wrong]) => ({ type, prompt, answer, wrong }));
   const LE_VOCAB_HE = window.LE_VOCAB_HE || {};
   const LE_GRAMMAR = (window.LE_GRAMMAR || []).map(([topic, s, a, wrong, why]) => ({ topic, s, a, wrong, why }));
   const LE_TOPICS = window.LE_TOPICS || {};
@@ -3093,11 +3129,11 @@
   }
   function leVocabPlay() {
     const pool = leVocabType === 'mix' ? LE_VOCAB : LE_VOCAB.filter(v => v.type === leVocabType);
-    const qs = shuffle(pool).slice(0, 10), results = [], review = [];
+    const qs = draw('leVocab', pool, 10), results = [], review = [];
     let i = 0;
     function show() {
       const v = qs[i];
-      const wrong = shuffle(LE_VOCAB.filter(x => x.type === v.type && x.answer !== v.answer)).slice(0, 2).map(x => x.answer);
+      const wrong = v.wrong || shuffle(LE_VOCAB.filter(x => x.type === v.type && x.answer !== v.answer)).slice(0, 2).map(x => x.answer);
       const opts = shuffle([v.answer, ...wrong]);
       const prompt = v.type === 'pic' ? `<div class="duv-pic">${v.prompt}</div>`
         : v.type === 'fill' ? `<div class="sentence en">${esc(v.prompt).replace('___', '<span class="blank">' + '&nbsp;'.repeat(10) + '</span>')}</div>`
@@ -3113,7 +3149,7 @@
       btns.forEach(b => b.onclick = () => {
         btns.forEach(x => x.disabled = true);
         const ok = opts[+b.dataset.k] === v.answer;
-        results.push(ok); if (!ok) review.push({ en: v.type === 'pic' ? v.prompt : v.prompt.replace('___', '…'), he: v.answer });
+        results.push(mark(qs[i], ok)); if (!ok) review.push({ en: v.type === 'pic' ? v.prompt : v.prompt.replace('___', '…'), he: v.answer });
         b.classList.add(ok ? 'right' : 'wrong'); if (!ok) btns[opts.indexOf(v.answer)].classList.add('right');
         sfx(ok ? 'good' : 'bad'); sayEn(v.answer);
         document.getElementById('fb').textContent = ok ? pick(EN_PRAISE) : 'Not this time 🙂';
@@ -3140,7 +3176,7 @@
   }
   function leGrammarPlay() {
     const pool = leTopic === 'mix' ? LE_GRAMMAR : LE_GRAMMAR.filter(g => g.topic === leTopic);
-    tenMcRound(shuffle(pool).slice(0, 10), g => ({ s: g.s, a: g.a, wrong: g.wrong, why: g.why, tag: leTopic === 'mix' ? LE_TOPICS[g.topic] : '' }),
+    tenMcRound(draw('leGrammar', pool, 10), g => ({ s: g.s, a: g.a, wrong: g.wrong, why: g.why, tag: leTopic === 'mix' ? LE_TOPICS[g.topic] : '' }),
       (right, total, review) => leResult(right, total, leGrammarPlay, review));
   }
 
@@ -3185,7 +3221,7 @@
   }
   function lePastPlay() {
     const pool = LE_PAST.filter(v => lePastKind === 'all' || (lePastKind === 'irr') === v.irr);
-    const qs = shuffle(pool).slice(0, 10), results = [], review = [];
+    const qs = draw('lePast', pool, 10), results = [], review = [];
     const typing = lePastMode === 'type';
     let i = 0;
     function show() {
@@ -3203,7 +3239,7 @@
         <div class="feedback" id="fb"></div>
       </div></section>`);
       const finish = ok => {
-        results.push(ok); if (!ok) review.push({ en: v.b, he: v.p });
+        results.push(mark(qs[i], ok)); if (!ok) review.push({ en: v.b, he: v.p });
         document.getElementById('pp').textContent = v.p;
         document.getElementById('pp').classList.add(ok ? 'ok-word' : 'fix-word');
         sfx(ok ? 'good' : 'bad'); sayEn(`${v.b}, ${v.p}`);
@@ -3235,7 +3271,7 @@
 
   // 4. sentence builder: tap the English words in the right order
   function leBuild() {
-    const qs = shuffle(LE_SENTENCES).slice(0, 8), results = [];
+    const qs = draw('leBuild', LE_SENTENCES, 8), results = [];
     let i = 0;
     function show() {
       const s = qs[i];
@@ -3261,7 +3297,7 @@
         pos++;
         if (pos === words.length) {
           built.insertAdjacentHTML('beforeend', `<span class="built-end">${end}</span>`);
-          const ok = mistakes === 0; results.push(ok);
+          const ok = mistakes === 0; results.push(mark(qs[i], ok));
           S.stats.leBuilt = (S.stats.leBuilt || 0) + 1; save();
           sfx('good'); confetti(30); sayEn(s.en);
           document.getElementById('fb').textContent = ok ? pick(EN_PRAISE) : 'Done! 👍';
@@ -3493,10 +3529,33 @@
   }
   // today's items of an area, in a fixed order
   function dailyItems(area) {
-    const cat = dailyCatalog(area);
-    const rnd = seeded(today() + '|' + (TOKEN || 'local') + '|' + area);
-    const order = cat.map(x => ({ x, r: rnd() })).sort((a, b) => a.r - b.r).map(o => o.x);
-    return order.slice(0, Math.min(DAILY_SIZE, order.length));
+    const all = dailyCatalog(area), byKey = new Map(all.map(x => [x.key, x]));
+    return dailyKeys(area, all.map(x => x.key)).map(k => byKey.get(k));
+  }
+  // From Dec 29 the games of yesterday (and, less strictly, of the day before) wait, so the same small topic does not
+  // come up two days in a row. Every day's list follows from the days before it, so all devices still get the same list.
+  const DAILY_ROTATE = '2026-12-29';
+  // added on Dec 28; they enter the draw a day later, so that day's list did not change in the middle
+  const DAILY_NEW = k => /^duvEnglish:(numbers|home|body|outside)$/.test(k) || /^(le|eng)Reading:[3-9]/.test(k) || /^tenReading:[4-9]/.test(k);
+  const dailyCache = {};
+  function dailyKeys(area, keys) {
+    const now = today(), id = area + '|' + now;
+    if (dailyCache[id]) return dailyCache[id];
+    const roll = (day, list, wait) => {
+      const rnd = seeded(day + '|' + (TOKEN || 'local') + '|' + area);
+      return list.map(k => ({ k, r: rnd() + (wait ? wait(k) : 0) })).sort((a, b) => a.r - b.r).slice(0, DAILY_SIZE).map(o => o.k);
+    };
+    const old = keys.filter(k => !DAILY_NEW(k));
+    if (now < DAILY_ROTATE) return dailyCache[id] = roll(now, old);
+    const [y, mo, d] = DAILY_ROTATE.split('-').map(Number);
+    let before = [], last = roll('2026-12-28', old);
+    for (let k = 0; k < 3000; k++) {
+      const t = new Date(y, mo - 1, d + k), day = t.getFullYear() + '-' + pad(t.getMonth() + 1) + '-' + pad(t.getDate());
+      const list = roll(day, keys, x => last.includes(x) ? 2 : before.includes(x) ? 1 : 0);
+      before = last; last = list;
+      if (day >= now) break;
+    }
+    return dailyCache[id] = last;
   }
   const dailyDone = area => (dailyState().areas[area] || []);
   function dailyComplete() {
@@ -3795,7 +3854,7 @@
   }
 
   // test hook
-  window.WordGames = { WORDS, state: () => S, tooClose, dailyItems: a => dailyItems(a).map(x => x.key), planSchedule };
+  window.WordGames = { draw, mark, dailyKeys, dailyCatalog, WORDS, state: () => S, tooClose, dailyItems: a => dailyItems(a).map(x => x.key), planSchedule };
 
   document.getElementById('starsPill').onclick = () => { sfx('tap'); location.hash = '#stars'; };
   updateStars();
