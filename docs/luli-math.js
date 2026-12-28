@@ -37,6 +37,8 @@
   };
   const isMixed = f => f.d > 1 && f.n > f.d;
   const fKey = f => { const r = red(f); return r.n + '/' + r.d; };
+  // mostly simple fractions: about 1 exercise in 6 has a mixed number (Roy's request)
+  const MIXED = 0.08;
   function randFrac(dens, mixed, whole) {
     if (whole && chance(whole)) return { n: rnd(2, 6), d: 1 };
     const d = pick(dens);
@@ -51,7 +53,7 @@
 
   function fracAddSub() {
     const dens = [2, 3, 4, 5, 6, 8, 9, 10, 12];
-    let a = randFrac(dens, 0.4), b = randFrac(dens, 0.4);
+    let a = randFrac(dens, MIXED), b = randFrac(dens, MIXED);
     const plus = chance(0.5);
     if (!plus && a.n * b.d < b.n * a.d) [a, b] = [b, a];
     const L = a.d * b.d / gcd(a.d, b.d), op = plus ? '+' : MINUS;
@@ -80,7 +82,7 @@
   }
   const oneNote = (a, b) => a.d === 1 || b.d === 1 ? 'מספר שלם כותבים כשבר עם מכנה 1. ' : '';
   function fracMul() {
-    const dens = [2, 3, 4, 5, 6, 7, 8, 9], a = randFrac(dens, 0.35), b = randFrac(dens, 0.2, 0.15);
+    const dens = [2, 3, 4, 5, 6, 7, 8, 9], a = randFrac(dens, MIXED), b = randFrac(dens, MIXED, 0.1);
     const n = a.n * b.n, d = a.d * b.d, ans = red({ n, d }), mixed = isMixed(a) || isMixed(b);
     if (ans.d > 40 || n > 200) return null;
     const wa = Math.floor(a.n / a.d), wb = Math.floor(b.n / b.d);
@@ -100,7 +102,7 @@
     };
   }
   function fracDiv() {
-    const dens = [2, 3, 4, 5, 6, 7, 8, 9], a = randFrac(dens, 0.35, 0.12), b = randFrac(dens, 0.2, 0.15);
+    const dens = [2, 3, 4, 5, 6, 7, 8, 9], a = randFrac(dens, MIXED, 0.1), b = randFrac(dens, MIXED, 0.1);
     if (a.d === 1 && b.d === 1) return null;
     const n = a.n * b.d, d = a.d * b.n, ans = red({ n, d }), mixed = isMixed(a) || isMixed(b);
     if (ans.d > 40 || n > 200 || n === d) return null;
@@ -308,7 +310,7 @@
 
   const kind = (label, make) => ({ label, make: retry(make) });
   window.LULI_MATH = {
-    luFrac: { title: 'שברים', emoji: '🍕', tile: 'tile-orange', sub: 'שברים פשוטים ומספרים מעורבים', ask: 'כמה זה? (התשובות מצומצמות)',
+    luFrac: { title: 'שברים', emoji: '🍕', tile: 'tile-orange', sub: 'חיבור, חיסור, כפל וחילוק', ask: 'כמה זה? (התשובות מצומצמות)',
       kinds: { add: kind('➕➖ חיבור וחיסור', fracAddSub), mul: kind('✖️ כפל', fracMul), div: kind('➗ חילוק', fracDiv) } },
     luDec: { title: 'שברים עשרוניים', emoji: '🔟', tile: 'tile-blue', sub: 'לאן זזה הנקודה?', ask: 'כמה זה?',
       kinds: { add: kind('➕➖ חיבור וחיסור', decAddSub), mul: kind('✖️ כפל', decMul), div: kind('➗ חילוק', decDiv) } },
